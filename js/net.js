@@ -12,6 +12,7 @@
   const stepBall = TG.stepBall, stepMove = TG.stepMove, mkBall = TG.mkBall, Score = TG.Score, clamp = TG.clamp;
   const PROTO = 2;                 // both sides must speak the same version
   const PREFIX = 'grandrally-';    // keeps these IDs apart from other apps on a shared signalling server
+  const LOBBY = PREFIX + 'lobby-0', LOBBY_MAX = 40; // the list of who is online is kept by whichever player holds this ID
   const STATES = ['idle', 'preServe', 'toss', 'rally', 'between', 'over'], KINDS = ['idle', 'ready', 'swing', 'trophy', 'cheer', 'rue'];
   const SUBS = ['fh', 'bh', 'oh', 'slf', 'slb', 'vf', 'vb'], SHOTS = ['top', 'slice', 'lob', 'flat'], MODES = ['held', 'toss', 'play'];
   const REASONS = ['out', 'net', 'winner', 'ace', 'df', 'time'], HITS = ['', 'top', 'slice', 'lob', 'flat', 'smash', 'volley', 'serve'];
@@ -291,6 +292,8 @@
     to: '',            // who is being challenged
     peer: null, conn: null, oppNick: '', oppLeft: false, opts: null, mid: 0,
     onChange: null, onStart: null, onLost: null, busy: null,
+    lobby: 'off',      // the list of who is online: off | joining | member | host | full | down
+    roster: [],        // everyone else who is online: [{ id, busy }]
     paused: false, wantAgain: false, oppAgain: false, stalled: false, lag: 0.06, rtt: 0,
 
     init() {
@@ -315,6 +318,7 @@
     stop() { this._drop(); this.id = this.nick = ''; this._changed(); },
     _drop() {
       clearTimeout(this._again); clearTimeout(this._callT);
+      this._lobbyQuit();
       const p = this.peer; this.peer = null; this.conn = null; this.from = null; this.to = '';
       if (p) { try { p.destroy(); } catch (e) { /* already gone */ } }
       this.link = 'off'; this.state = 'off';
@@ -330,6 +334,7 @@
         clearTimeout(this._again);
         this.link = 'up'; this._tries = 0; this._taken = 0;
         if (this.state === 'off') this.state = 'idle';
+        this._lobbyJoin();
         this._changed();
       });
       peer.on('connection', c => { if (peer === this.peer) this._wire(c, false); });
@@ -342,7 +347,12 @@
       peer.on('error', err => {
         if (peer !== this.peer) return;
         const type = err && err.type;
-        if (type === 'peer-unavailable') { if (this.state === 'calling') this._endCall('‘' + this.to + '’ 님은 지금 접속해 있지 않습니다. 아이디를 확인하고, 상대도 게임을 열어 두었는지 확인하세요.'); return; }
+        if (type === 'peer-unavailable') { // nobody is online under that ID: the list's keeper, or the person being asked
+          const who = (String((err && err.message) || '').match(/peer\s+(\S+)/) || [])[1] || '';
+          if (who === LOBBY) { if (this._lc) { this._lc = null; this._lobbyDown(); } }
+          else if (this.state === 'calling') this._endCall('‘' + this.to + '’ 님은 지금 접속해 있지 않습니다. 아이디를 확인하고, 상대도 게임을 열어 두었는지 확인하세요.');
+          return;
+        }
         if (type === 'unavailable-id') { // somebody is online under this ID; right after a reload it can be this page's own earlier visit
           this.peer = null; clearTimeout(this._again); // the library closes this one itself
           if (this._taken++ < 1) { this.link = 'connecting'; this._again = setTimeout(() => { if (!this.peer && this.id && this.link === 'connecting') this._open(); }, 2500); }
@@ -381,6 +391,7 @@
       if (!this.ok || !this.id) return;
       if (!p || p.destroyed) { if (this.state !== 'host' && this.state !== 'guest') { this._tries = 0; this._drop(); this._open(); this._changed(); } }
       else if (p.disconnected) { this._tries = 0; try { p.reconnect(); } catch (e) { /* the timer handles it */ } this._relink(p); }
+      else if (this.lobby !== 'host' && !(this.lobby === 'member' && now() - this._lcHeard < 20000)) { this._ltries = 0; this._lobbyQuit(); this._lobbyJoin(); }
     },
 
     /* --- pairing: one side calls, the other is asked --- */
@@ -606,6 +617,126 @@
     },
     again() { this.wantAgain = true; },
     bye() { if (this.conn) this._tx({ t: 'bye' }); }, // the page is going away: say so, so the other side need not wait to find out
+    quit() { // the page is closing: leave at once, so the ID and the list's seat are free for others
+      this.bye(); this._lobbyQuit();
+      const p = this.peer; this.peer = null;
+      if (p) { try { p.destroy(); } catch (e) { /* gone */ } }
+    },
+
+    /* --- who is online ---
+       There is no server of our own to keep the list, so the players keep it themselves. Whoever comes first takes a well-known
+       ID and becomes the keeper; everyone after links to the keeper, says whether they are free, and is sent the list whenever
+       it changes. When the keeper leaves, the others notice and one of them takes the ID. A challenge still goes straight to
+       the other player, not through the keeper. */
+    _mine() { return this.state !== 'idle' || !!(this.busy && this.busy()); }, // am I in a match (or otherwise not to be asked) just now
+    _lobbyJoin() {
+      if (!this.ok || this.link !== 'up' || this._lp || this._lc) return;
+      clearTimeout(this._lt);
+      if (this.lobby !== 'down' && this.lobby !== 'full') this.lobby = 'joining';
+      let lp;
+      try { lp = new root.Peer(LOBBY, Object.assign({ debug: 0 }, root.__GR_SERVER || {})); } catch (e) { this._lobbyDown(); return; }
+      this._lp = lp;
+      lp.on('open', () => { // the ID was free: this player keeps the list now
+        if (lp !== this._lp) return;
+        this.lobby = 'host'; this._ltries = 0; this._members = new Map(); this._wasBusy = this._mine();
+        this._lobbyBeat(); this._lobbyTell(); this._changed();
+      });
+      lp.on('connection', c => { if (lp === this._lp) this._lobbyGuest(c); });
+      lp.on('error', err => {
+        if (lp !== this._lp) return;
+        if (err && err.type === 'unavailable-id') { // somebody keeps the list already (or took it while this side was away): join them
+          const was = this.lobby === 'host';
+          this._lp = null; if (was) { this._lobbyQuit(); try { lp.destroy(); } catch (e) { /* gone */ } }
+          this._lobbyDial(); return;
+        }
+        if (this.lobby !== 'host') { this._lp = null; try { lp.destroy(); } catch (e) { /* gone */ } this._lobbyDown(); }
+        else if (lp.disconnected && !lp.destroyed) setTimeout(() => { if (lp === this._lp && !lp.destroyed && lp.disconnected) { try { lp.reconnect(); } catch (e) { /* next time */ } } }, 2500);
+      });
+      lp.on('disconnected', () => { setTimeout(() => { if (lp === this._lp && !lp.destroyed && lp.disconnected) { try { lp.reconnect(); } catch (e) { /* next time */ } } }, 2500); });
+      lp.on('close', () => { if (lp === this._lp) { this._lp = null; this._lobbyDown(); } });
+    },
+    _lobbyDial() { // link to the keeper through this player's own ID
+      if (!this.peer || this.link !== 'up') { this._lobbyDown(); return; }
+      let c;
+      try { c = this.peer.connect(LOBBY, { reliable: true, serialization: 'json', label: 'lobby' }); } catch (e) { c = null; }
+      if (!c) { this._lobbyDown(); return; }
+      this._lc = c; this._lcHeard = 0; if (this.lobby === 'off') this.lobby = 'joining';
+      c.on('open', () => { if (c === this._lc) { this._wasBusy = this._mine(); this._lobbySay(); } });
+      c.on('data', d => { if (c === this._lc) { try { this._lobbyNews(d); } catch (e) { /* a malformed list is dropped */ } } });
+      c.on('close', () => { if (c === this._lc) { this._lc = null; this._lobbyDown(); } });
+      c.on('error', () => { if (c === this._lc) { this._lc = null; this._lobbyDown(); } });
+      clearTimeout(this._lt);
+      this._lt = setTimeout(() => { if (c === this._lc && !this._lcHeard) { this._lc = null; try { c.close(); } catch (e) { /* gone */ } this._lobbyDown(); } }, 12000);
+      this._lobbyBeat();
+    },
+    _lobbySay() { const c = this._lc; if (c && c.open) { try { c.send({ t: 'here', v: PROTO, st: this._mine() ? 1 : 0 }); } catch (e) { /* next beat */ } } },
+    _lobbyNews(d) {
+      if (!d || typeof d !== 'object') return;
+      if (d.t === 'full') { const c = this._lc; this._lc = null; this.lobby = 'full'; this.roster = []; try { c.close(); } catch (e) { /* gone */ } clearTimeout(this._lt); this._lt = setTimeout(() => this._lobbyJoin(), 60000); this._changed(); return; }
+      if (d.t !== 'roster') return;
+      const seen = {}, list = [];
+      for (const r of arr(d.l).slice(0, LOBBY_MAX + 2)) {
+        const id = cleanId(arr(r)[0]), k = id.toLowerCase();
+        if (!idOk(id) || seen[k] || sameId(id, this.id)) continue;
+        seen[k] = 1; list.push({ id, busy: !!arr(r)[1] });
+      }
+      this.roster = list; this.lobby = 'member'; this._lcHeard = now(); this._ltries = 0;
+      this._changed();
+    },
+    _lobbyGuest(c) { // keeper's side: one player's link
+      const id = fromPeerId(c.peer), M = this._members;
+      const gone = () => { if (M === this._members && M.delete(c)) this._lobbyTell(); };
+      c.on('data', d => {
+        if (M !== this._members || !d || d.t !== 'here' || !id) return;
+        let m = M.get(c);
+        if (!m) {
+          if (M.size >= LOBBY_MAX) { try { c.send({ t: 'full' }); } catch (e) { /* gone */ } setTimeout(() => { try { c.close(); } catch (e) { /* gone */ } }, 500); return; }
+          for (const [oc, om] of M) if (sameId(om.id, id)) { M.delete(oc); try { oc.close(); } catch (e) { /* gone */ } } // the same player back on a new link
+          m = { id, busy: !d.st, at: 0 }; M.set(c, m);
+        }
+        const changed = m.busy !== !!d.st || !m.at;
+        m.busy = !!d.st; m.at = now();
+        if (changed) this._lobbyTell();
+      });
+      c.on('close', gone); c.on('error', gone);
+    },
+    _lobbyTell() { // keeper: work the list out again and send it to everyone on it
+      if (this.lobby !== 'host' || !this._members) return;
+      const l = [[this.id, this._mine() ? 1 : 0]], mine = [];
+      for (const m of this._members.values()) { l.push([m.id, m.busy ? 1 : 0]); mine.push({ id: m.id, busy: m.busy }); }
+      this.roster = mine;
+      for (const c of this._members.keys()) { if (c.open) { try { c.send({ t: 'roster', l }); } catch (e) { /* dropped at the next beat */ } } }
+      this._changed();
+    },
+    _lobbyBeat() { // every two seconds: has my own state changed; every eight: a sign of life, and a look for links gone quiet
+      if (this._lb) return;
+      let n = 0;
+      this._lb = setInterval(() => {
+        const t = now(), busy = this._mine(), turned = busy !== this._wasBusy, beat = ++n % 4 === 0;
+        this._wasBusy = busy;
+        if (this.lobby === 'host' && this._members) {
+          let cut = false;
+          if (beat) for (const [c, m] of this._members) if (t - m.at > 30000) { this._members.delete(c); cut = true; try { c.close(); } catch (e) { /* gone */ } }
+          if (beat || turned || cut) this._lobbyTell();
+        } else if (this._lc) {
+          if (this._lcHeard && t - this._lcHeard > 26000) { const c = this._lc; this._lc = null; try { c.close(); } catch (e) { /* gone */ } this._lobbyDown(); }
+          else if (beat || turned) this._lobbySay();
+        }
+      }, 2000);
+    },
+    _lobbyDown() { // the list is out of reach for now (its keeper left, or could not be reached): try again shortly, less often if it keeps failing
+      const n = this._ltries = (this._ltries || 0) + 1;
+      this.roster = []; this.lobby = n > 2 ? 'down' : 'joining';
+      clearTimeout(this._lt);
+      this._lt = setTimeout(() => this._lobbyJoin(), n <= 1 ? 400 + Math.random() * 2100 : Math.min(60000, 3000 * Math.pow(2, n - 2)) * (0.7 + Math.random() * 0.6));
+      this._changed();
+    },
+    _lobbyQuit() { // leave the list altogether (also the keeper's seat)
+      clearTimeout(this._lt); clearInterval(this._lb); this._lb = null;
+      const lp = this._lp, c = this._lc; this._lp = null; this._lc = null; this._members = null; this.roster = []; this.lobby = 'off';
+      if (c) { try { c.close(); } catch (e) { /* gone */ } }
+      if (lp) { try { lp.destroy(); } catch (e) { /* gone */ } }
+    },
   };
 
   TG.RemoteMatch = RemoteMatch; TG.cleanNick = cleanNick; TG.cleanId = cleanId; TG.idOk = idOk; TG.sameId = sameId;

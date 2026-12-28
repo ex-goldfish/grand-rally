@@ -6,7 +6,7 @@
   for (const id of ['cv', 'hud', 'r0', 'r1', 'tag', 'chip', 'banner', 'bMain', 'bSub', 'hint', 'pad', 'stick', 'knob', 'bTop', 'bSlice', 'bLob',
     'menu', 'help', 'pause', 'result', 'optNote', 'start', 'btnHelp', 'btnHelp2', 'btnHelpClose', 'btnAssist', 'btnSetup', 'setup', 'btnSetupClose', 'bFlat', 'en0', 'en1', 'btnSound', 'btnSound2', 'btnPause', 'btnResume',
     'btnRestart', 'btnQuit', 'btnAgain', 'btnMenu2', 'resTitle', 'resScore', 'resStats', 'resRally', 'resNet', 'pauseNote',
-    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
+    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
   const R = new TG.Renderer(el.cv);
   const STEP = 1 / 120, STORE = 'grand-rally';
   const NOTES = {
@@ -353,14 +353,15 @@
   }
 
   /* ---------- online: my ID, and a match against a friend's ID ---------- */
-  let wantVs = '', idNext = '', takenShown = false, stallShown = false; // wantVs: the ID an invitation link asked for
+  let wantVs = '', idNext = '', takenShown = false, stallShown = false, rosterKey = ''; // wantVs: the ID an invitation link asked for
   function renderLobby() {
     const N = NET, f = N.from;
     if (wantVs && N.state === 'idle' && N.link === 'up') { // opened from a friend's invitation: ask them for the match straight away
       const to = wantVs; wantVs = '';
       if (!TG.sameId(to, opts.nick)) { el.friend.value = to; N.call(to, opts.surface, opts.format); return; }
     }
-    const plain = mode === 'menu' && el.idSheet.hidden;
+    const plain = mode === 'menu' && el.idSheet.hidden, here = N.lobby === 'host' || N.lobby === 'member', free = N.roster.filter(r => !r.busy).length;
+    el.btnOnline.textContent = '친구와 온라인 대전' + (here && N.roster.length ? ' · ' + N.roster.length + '명 접속' + (free ? '' : ' (경기 중)') : '');
     if (el.online.hidden && plain && (N.state === 'ringing' || (N.link === 'taken' && !takenShown))) { openOnline(); return; } // somebody is asking, or the ID is in use
     if (el.online.hidden) return;
     let status;
@@ -370,10 +371,36 @@
     else if (N.state === 'ringing') status = '';
     else if (N.link === 'down') status = '서버에 연결되지 않았습니다. 인터넷 연결을 확인해 주세요. 계속 다시 시도하고 있습니다.';
     else if (N.link !== 'up') status = '서버에 연결하는 중입니다…';
-    else status = N.note || '접속했습니다. 친구에게 내 아이디 ‘' + opts.nick + '’를 알려 주거나, 친구 아이디를 넣고 신청하세요. 상대도 게임을 열어 두어야 합니다.';
+    else status = N.note || (here && N.roster.length ? '상대를 골라 신청하세요.' : '');
     el.netStatus.textContent = status;
     el.ring.hidden = N.state !== 'ringing'; el.dial.hidden = N.state === 'ringing';
     if (f) el.ringText.textContent = '‘' + f.id + '’ 님이 대전을 신청했습니다. ' + TG.SURFACES[f.surface].name + ' 코트 · ' + TG.FORMATS[f.format].name;
+    // who is online, each with a button to ask them; rebuilt only when something in it changes, so a tap is never lost to a redraw
+    const can = N.state === 'idle' && N.link === 'up';
+    const key = [N.lobby, N.state, N.to, can].join('|') + '|' + N.roster.map(r => r.id + (r.busy ? '*' : '')).join(',');
+    el.rosterN.textContent = here ? N.roster.length + '명' : '';
+    if (key !== rosterKey) {
+      rosterKey = key; el.roster.textContent = '';
+      const sorted = N.roster.slice().sort((a, b) => (a.busy - b.busy) || a.id.localeCompare(b.id));
+      for (const r of sorted) {
+        const row = document.createElement('div'), name = document.createElement('b'), mineCall = N.state === 'calling' && TG.sameId(N.to, r.id);
+        row.className = 'row' + (r.busy ? ' busy' : ''); row.setAttribute('role', 'listitem'); name.textContent = r.id; row.appendChild(name);
+        if (r.busy || mineCall) { const st = document.createElement('span'); st.className = 'st'; st.textContent = mineCall ? '수락을 기다리는 중…' : '경기 중'; row.appendChild(st); }
+        if (!r.busy || mineCall) {
+          const b = document.createElement('button'); b.type = 'button'; b.dataset.id = r.id; b.textContent = mineCall ? '취소' : '신청';
+          if (mineCall) b.className = 'off'; else b.disabled = !can;
+          row.appendChild(b);
+        }
+        el.roster.appendChild(row);
+      }
+      if (!sorted.length) {
+        const none = document.createElement('p'); none.className = 'none';
+        none.textContent = N.lobby === 'down' ? '접속자 목록에 연결하지 못했습니다. 계속 다시 시도합니다. 아래에서 아이디로 직접 신청할 수도 있습니다.'
+          : N.lobby === 'full' ? '접속자가 많아 목록에 들어가지 못했습니다. 아래에서 아이디로 직접 신청해 주세요.'
+          : here ? '지금 접속한 다른 사람이 없습니다. 초대 링크를 보내면 친구가 바로 들어올 수 있습니다.' : '접속자 목록을 불러오는 중…';
+        el.roster.appendChild(none);
+      }
+    }
     el.btnCall.textContent = N.state === 'calling' ? '신청 취소' : '대전 신청';
     el.btnCall.disabled = !(N.state === 'calling' || (N.state === 'idle' && N.link === 'up'));
     el.friend.disabled = N.state === 'calling'; el.nick.disabled = N.state === 'calling' || N.state === 'ringing';
@@ -392,7 +419,7 @@
     if (!opts.nick) { openId('online'); return; }
     el.help.hidden = el.setup.hidden = el.drill.hidden = true;
     el.online.hidden = false; NET.note = ''; el.nick.value = opts.nick; goOnline(byHand === true); renderLobby();
-    (NET.state === 'ringing' ? el.btnAccept : touch || el.friend.value ? el.btnCall : el.friend).focus({ preventScroll: true });
+    (NET.state === 'ringing' ? el.btnAccept : el.btnOnlineClose).focus({ preventScroll: true });
   }
   function closeOnline() { if (NET.state === 'calling') NET.cancel(); else if (NET.state === 'ringing') NET.decline(); el.online.hidden = true; el.btnOnline.focus({ preventScroll: true }); }
   function openId(next) {
@@ -602,6 +629,13 @@
   el.btnOnlineClose.addEventListener('click', closeOnline);
   el.btnCall.addEventListener('click', () => { AU.init(); syncSound(); if (NET.state === 'calling') NET.cancel(); else NET.call(el.friend.value, opts.surface, opts.format); renderLobby(); });
   el.btnAccept.addEventListener('click', () => { AU.init(); syncSound(); NET.accept(); });
+  el.roster.addEventListener('click', e => { // 신청 / 취소 beside a name
+    const b = e.target.closest ? e.target.closest('button[data-id]') : null;
+    if (!b || b.disabled) return;
+    AU.init(); syncSound();
+    if (NET.state === 'calling') NET.cancel(); else NET.call(b.dataset.id, opts.surface, opts.format);
+    renderLobby();
+  });
   el.btnDecline.addEventListener('click', () => { NET.decline(); renderLobby(); });
   el.btnInvite.addEventListener('click', invite);
   el.friend.addEventListener('input', () => { const v = TG.cleanId(el.friend.value); if (v !== el.friend.value) el.friend.value = v; });
@@ -618,7 +652,7 @@
     if (!document.hidden) { NET.wake(); return; }
     if (online) { if (mode === 'play') { NET.setPaused(true); netOut(true); } } else pause();
   });
-  addEventListener('pagehide', () => { if (online) NET.bye(); });
+  addEventListener('pagehide', () => NET.quit());
   // A page that is hidden, or that the browser has simply stopped drawing, gets no frames, but the other side should still hear
   // from it: the match stops for both until this screen is back.
   setInterval(() => {
