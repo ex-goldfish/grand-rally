@@ -6,7 +6,7 @@
   for (const id of ['cv', 'hud', 'r0', 'r1', 'tag', 'chip', 'banner', 'bMain', 'bSub', 'hint', 'pad', 'stick', 'knob', 'bTop', 'bSlice', 'bLob',
     'menu', 'help', 'pause', 'result', 'optNote', 'start', 'btnHelp', 'btnHelp2', 'btnHelpClose', 'btnAssist', 'btnSetup', 'setup', 'btnSetupClose', 'bFlat', 'en0', 'en1', 'btnSound', 'btnSound2', 'btnPause', 'btnResume',
     'btnRestart', 'btnQuit', 'btnAgain', 'btnMenu2', 'resTitle', 'resScore', 'resStats', 'resRally', 'resNet', 'pauseNote',
-    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
+    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'kvShirt', 'kvShorts', 'kvRacket', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
   const R = new TG.Renderer(el.cv);
   const STEP = 1 / 120, STORE = 'grand-rally';
   const NOTES = {
@@ -17,7 +17,7 @@
     format: { quick: '3게임. 세 게임을 먼저 따면 이깁니다. 3-3이면 타이브레이크.', set1: '1세트. 여섯 게임 한 세트, 6-6이면 타이브레이크.', set3: '3세트. 두 세트를 먼저 따면 이깁니다.' },
   };
   const TIPS = ['버튼을 누른 채 멈춰 서면 옆의 원이 차오릅니다. 가득 차면 강타!', '공은 몸 옆에서 맞힙니다. 몸으로 오는 공은 비켜설 시간이 필요합니다.', '상대가 치는 순간 멈춰 서 있으면 첫발이 빨라집니다.', '치는 순간 스틱을 기울인 쪽으로 공이 갑니다. 빈 곳을 노리세요.', '슬라이스를 누르며 스틱을 아래로 당기면 드롭샷이 됩니다.'];
-  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', drill: 'mix' }; // assist easy: the swing is timed for you
+  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', drill: 'mix', shirt: 'white', shorts: 'navy', racket: 'lime' }; // assist easy: the swing is timed for you
   const keys = Object.create(null), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
   const pad = { gp: null, down: {}, aim: false, seen: false }; // a game controller, when one is plugged in
   let mode = 'menu', match = null, demo = null, names = ['나', '루키']; // mode: menu | play | pause | over | lost
@@ -35,6 +35,7 @@
       if (typeof j.sound === 'boolean') opts.sound = j.sound;
       if (j.assist === 'real' || j.assist === 'easy') opts.assist = j.assist;
       if (j.hand === 'left' || j.hand === 'right') opts.hand = j.hand;
+      for (const k of ['shirt', 'shorts', 'racket']) if (typeof j[k] === 'string' && TG.KIT[j[k]]) opts[k] = j[k];
       if (j.style === 'random' || TG.STYLES[j.style]) opts.style = j.style;
       if (j.side === 'left' || j.side === 'right') opts.side = j.side;
       if (j.size === 'big' || j.size === 'normal') opts.size = j.size;
@@ -45,11 +46,19 @@
     } catch (e) { /* storage may be unavailable; the defaults are fine */ }
   }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(opts)); } catch (e) { /* see load */ } }
+  // My colours go to the renderer, to the little figure in the settings and, for an online match, to the other player.
+  function applyKit() {
+    const K = TG.KIT, o = online && NET.oppKit ? NET.oppKit : null;
+    R.setKit({ shirt: opts.shirt, shorts: opts.shorts, racket: opts.racket }, o && K[o[0]] && K[o[1]] && K[o[2]] ? { shirt: o[0], shorts: o[1], racket: o[2] } : null);
+    NET.kit = [opts.shirt, opts.shorts, opts.racket];
+    if (el.kvShirt) { el.kvShirt.setAttribute('fill', K[opts.shirt]); el.kvShorts.setAttribute('fill', K[opts.shorts]); el.kvRacket.setAttribute('stroke', K[opts.racket]); }
+  }
   function setOpt(k, v, quiet) {
     opts[k] = v;
     document.querySelectorAll('.seg[data-opt="' + k + '"] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
     if (k === 'side' || k === 'size') { el.hud.classList.toggle('swap', opts.side === 'left'); el.hud.classList.toggle('big', opts.size === 'big'); }
     if (k === 'drill') el.drillNote.textContent = NOTES.drill[v];
+    if (k === 'shirt' || k === 'shorts' || k === 'racket') applyKit();
     if (quiet) return;
     save(); if (NOTES[k] && k !== 'drill') el.optNote.textContent = NOTES[k][v]; AU.ui();
     if (k === 'vib' && v === 'on') buzz(18);
@@ -297,7 +306,7 @@
     else banner(names[0] + ' vs ' + names[1], (S ? S.name + (match.players[1].lefty ? ' · 왼손' : '') + ' · ' : '') + match.surf.name + ' 코트 · ' + match.format.name, '', S ? 2.4 : 1.7, true);
   }
   function startMatch(snap) {
-    if (online) { NET.leave(); online = null; }
+    if (online) { NET.leave(); online = null; applyKit(); }
     AU.init(); syncSound(); AU.ambient(true); AU.ui();
     match = new TG.Match({ level: opts.level, surface: opts.surface, format: opts.format, assist: opts.assist, style: opts.style, left: opts.hand === 'left', server: !snap && Math.random() < 0.5 ? 1 : 0 }); // a coin toss for the first serve
     const fresh = !snap;
@@ -306,14 +315,14 @@
     if (fresh) { const m = match; m.after(2.55, () => { if (match === m && mode !== 'menu') banner('코인 토스', m.score.server === 0 ? '내가 먼저 서브합니다' : names[1] + ' 서브로 시작합니다', '', 1.5, true); }); }
   }
   function startPractice() {
-    if (online) { NET.leave(); online = null; }
+    if (online) { NET.leave(); online = null; applyKit(); }
     AU.init(); syncSound(); AU.ambient(false); AU.ui();
     match = new TG.Match({ practice: opts.drill, surface: opts.surface, assist: opts.assist, left: opts.hand === 'left', level: 'pro' });
     begin('코치');
   }
   // An online match: the host runs the real one, the guest shows what the host publishes.
   function startOnline(info) {
-    online = info.role;
+    online = info.role; applyKit();
     AU.init(); syncSound(); AU.ambient(true);
     if (online === 'host') {
       match = new TG.Match({ versus: true, surface: info.surface, format: info.format, server: Math.random() < 0.5 ? 1 : 0, left: opts.hand === 'left' });
@@ -346,7 +355,7 @@
     if (online === 'host') hidePause(); else NET.guestSend(match, true);
   }
   function toMenu() {
-    if (online) { NET.leave(); online = null; }
+    if (online) { NET.leave(); online = null; applyKit(); }
     mode = 'menu'; match = null; AU.ambient(false);
     el.hud.hidden = el.pause.hidden = el.result.hidden = el.help.hidden = el.lost.hidden = el.online.hidden = el.idSheet.hidden = el.setup.hidden = el.drill.hidden = true; el.menu.hidden = false;
     R.setVenue(opts.surface); newDemo(); layout();
@@ -445,7 +454,7 @@
   NET.onStart = startOnline;
   NET.onLost = why => {
     if (!online) return;
-    online = null; mode = 'lost'; AU.ambient(false);
+    online = null; mode = 'lost'; AU.ambient(false); applyKit();
     el.pause.hidden = el.result.hidden = el.help.hidden = true;
     el.lostText.textContent = why === 'left' ? '상대가 경기에서 나갔습니다.' : '상대와 연결이 끊겼습니다.';
     el.lost.hidden = false; el.btnLostOk.focus({ preventScroll: true });
@@ -603,6 +612,13 @@
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, up);
   }
 
+  const KIT_NAMES = { white: '흰색', black: '검정', navy: '남색', sky: '하늘색', red: '빨강', orange: '주황', lime: '라임', green: '초록', pink: '분홍', purple: '보라' };
+  document.querySelectorAll('.seg.sw').forEach(seg => { // the colour swatches
+    for (const id of Object.keys(TG.KIT)) {
+      const b = document.createElement('button'), i = document.createElement('i');
+      b.type = 'button'; b.dataset.v = id; b.setAttribute('aria-label', KIT_NAMES[id] || id); i.style.background = TG.KIT[id]; b.appendChild(i); seg.appendChild(b);
+    }
+  });
   document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
     const b = e.target.closest('button'); if (b) setOpt(seg.dataset.opt, b.dataset.v);
   }));
@@ -711,7 +727,7 @@
     el.optNote.textContent = NOTES.level[opts.level];
     if (data && typeof data.nick === 'string' && TG.idOk(data.nick)) opts.nick = TG.cleanId(data.nick);
     el.nick.value = opts.nick;
-    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'drill']) setOpt(k, opts[k], true);
+    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'drill', 'shirt', 'shorts', 'racket']) setOpt(k, opts[k], true);
     R.fx.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     R.venue = opts.surface;
     syncSound(); layout(); newDemo();

@@ -219,6 +219,13 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
 .diag{margin:0;padding:8px 10px;border:1px dashed var(--rule);font:500 12px/1.5 var(--body);color:var(--dim);font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text}
 .diag:empty{display:none}
 #online .field,#idSheet .field{grid-template-columns:70px 1fr}
+.kit{display:flex;gap:12px;align-items:center}
+.kit svg{flex:none;background:rgba(244,241,230,.1);border-radius:4px}
+.kit .note{margin:0}
+.seg.sw,#setup .seg.sw{grid-template-columns:repeat(5,1fr);border:0;gap:2px 4px}
+#setup .seg.sw button{height:36px;transform:none;display:grid;place-items:center;border:1.5px solid transparent;border-radius:6px;background:none}
+.seg.sw button i{display:block;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(244,241,230,.6)}
+#setup .seg.sw button[aria-pressed="true"]{background:rgba(244,241,230,.12);border-color:var(--ball)}
 .pair{display:grid;gap:12px}
 .pair[hidden]{display:none}
 .who{display:flex;justify-content:space-between;align-items:baseline;font:600 12px/1 var(--body);opacity:.75;margin-bottom:-4px}
@@ -274,6 +281,17 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
   <div class="card">
     <h2>설정</h2>
     <div class="rule"></div>
+    <div class="kit">
+      <svg viewBox="0 0 64 74" width="60" height="70" aria-hidden="true">
+        <ellipse id="kvRacket" cx="51" cy="15" rx="8" ry="11" fill="none" stroke="#dcf43a" stroke-width="3"/><line x1="47" y1="25" x2="40" y2="40" stroke="#0b1826" stroke-width="3.4" stroke-linecap="round"/>
+        <circle cx="26" cy="11" r="8" fill="#e7b48c"/><rect x="13" y="21" width="26" height="25" rx="4" id="kvShirt" fill="#f4f1e6"/><rect x="14" y="44" width="24" height="13" rx="2" id="kvShorts" fill="#14273b"/>
+        <rect x="16.5" y="57" width="6.5" height="13" fill="#e7b48c"/><rect x="29" y="57" width="6.5" height="13" fill="#e7b48c"/><rect x="38" y="30" width="5" height="12" rx="2.5" fill="#e7b48c"/>
+      </svg>
+      <p class="note">내 선수의 옷과 라켓 색입니다. 온라인 대전에서는 상대 화면에도 이 색으로 보입니다.</p>
+    </div>
+    <div class="opt"><span>상의</span><div class="seg sw" data-opt="shirt"></div></div>
+    <div class="opt"><span>하의</span><div class="seg sw" data-opt="shorts"></div></div>
+    <div class="opt"><span>라켓</span><div class="seg sw" data-opt="racket"></div></div>
     <div class="opt"><span>내 손</span><div class="seg two" data-opt="hand"><button type="button" data-v="right">오른손</button><button type="button" data-v="left">왼손</button></div></div>
     <p class="note">상대가 어떻게 치는 선수인지 고릅니다. 무작위면 경기마다 바뀌고, 시작할 때 알려 줍니다.</p>
     <div class="opt"><span>상대</span><div class="seg" data-opt="style"><button type="button" data-v="random">무작위</button><button type="button" data-v="all">올라운더</button><button type="button" data-v="base">베이스라이너</button><button type="button" data-v="wall">수비형</button><button type="button" data-v="net">서브 앤 발리</button><button type="button" data-v="serve">빅서버</button></div></div>
@@ -364,11 +382,11 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
   </div>
 </section>
 </div>
-<script src="js/core.js?v=7"></script>
-<script src="js/peerjs.min.js?v=7"></script>
-<script src="js/net.js?v=7"></script>
-<script src="js/audio.js?v=7"></script>
-<script src="js/render.js?v=7"></script>
-<script src="js/main.js?v=7"></script>
+<script src="js/core.js?v=8"></script>
+<script src="js/peerjs.min.js?v=8"></script>
+<script src="js/net.js?v=8"></script>
+<script src="js/audio.js?v=8"></script>
+<script src="js/render.js?v=8"></script>
+<script src="js/main.js?v=8"></script>
 </body>
 </html>

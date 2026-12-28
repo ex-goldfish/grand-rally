@@ -23,6 +23,8 @@
       wall: '#16372a', cap: '#24523b', apron: ['#3c8a37', '#439140'], court: ['#48993e', '#52a347'], line: '#ffffff',
       letter: 'rgba(255,255,255,0.13)', vig: 0.18, shadow: 0.3 },
   };
+  // What the person may wear and carry: one palette for the shirt, the shorts and the racket.
+  const KIT = { white: '#f4f1e6', black: '#16181d', navy: '#14273b', sky: '#3fb6f2', red: '#d0263f', orange: '#f0902e', lime: BALL, green: '#2e9e6b', pink: '#f08aa8', purple: '#7a5cd6' };
   const LOOKS = {
     me: { shirt: '#f4f1e6', shorts: '#14273b', skin: '#e7b48c', hair: '#2a1d16', band: BALL, racket: BALL, shoe: '#ffffff' },
     rookie: { shirt: '#62c7b5', shorts: '#f4f1e6', skin: '#d9a27a', hair: '#3a2a1f', band: '#f4f1e6', racket: '#f4f1e6', shoe: '#ffffff' },
@@ -553,6 +555,11 @@
         c.beginPath(); c.arc(q[0], q[1], r + 4 + Math.abs(off) * 70, 0, TAU); c.stroke();
       }
     }
+    // The chosen colours: mine, and in an online match the other player's own.
+    setKit(me, opp) {
+      const look = (base, k) => (k && KIT[k.shirt] && KIT[k.shorts] && KIT[k.racket] ? Object.assign({}, base, { shirt: KIT[k.shirt], shorts: KIT[k.shorts], racket: KIT[k.racket], band: KIT[k.racket] }) : null);
+      this.kit = [look(LOOKS.me, me), look(LOOKS.rival, opp)];
+    }
     colors() { const V = VENUES[this.venue]; return { court: V.court[0], apron: V.apron[0], line: V.line }; }
     draw(m, time, o) {
       const c = this.c, d = this.dpr, fx = this.fx, V = VENUES[this.venue], night = V.night;
@@ -626,7 +633,7 @@
       // trail samples in screen space (the camera never moves)
       if (b.mode === 'play' && !b.gone) { const q = this.P(b.x, b.y, b.z); this.trail.push([q[0], q[1]]); if (this.trail.length > 14) this.trail.shift(); } else this.trail.length = 0;
 
-      const looks = [LOOKS.me, LOOKS[m.demo ? 'pro' : m.level.key] || LOOKS.pro];
+      const kit = this.kit, looks = [(kit && kit[0]) || LOOKS.me, (!m.demo && kit && kit[1]) || LOOKS[m.demo ? 'pro' : m.level.key] || LOOKS.pro];
       const far = b.y > 0;
       if (far && b.y > P1.y) { this._ball(c, m, time, night); this._human(c, P1, looks[1], time); }
       else { this._human(c, P1, looks[1], time); if (far) this._ball(c, m, time, night); }
@@ -658,5 +665,5 @@
     }
   }
 
-  TG.Renderer = Renderer; TG.VENUES = VENUES;
+  TG.Renderer = Renderer; TG.VENUES = VENUES; TG.KIT = KIT;
 })(window);
