@@ -58,7 +58,7 @@
   // free: the stick moves this player directly just now, so their own screen may run ahead of the host
   function packPlayer(m, p) {
     const a = p.anim, r = p.ready, st = m.state, srv = m.score.server === p.id;
-    const led = (st === 'between' && m.walk && m.st >= 0.9) || st === 'over' || !!p.sw || !!(r && p.set) || (srv && (st === 'preServe' || st === 'toss'));
+    const led = (st === 'between' && m.walk && m.st >= 0.9) || st === 'over' || !!p.sw || p.stag > 0 || !!(r && p.set) || (srv && (st === 'preServe' || st === 'toss'));
     return [r3(p.x), r3(p.y), r2(p.vx), r2(p.vy), r2(p.run % 6.2832), idx(KINDS, a.kind), idx(SUBS, a.sub), a.side > 0 ? 1 : -1,
       r3(a.t), r2(a.dur), r ? 1 : p.queued ? 2 : 0, r2(p.charge), led ? 0 : 1, idx(SHOTS, r ? r.type : p.queued || 'top'),
       r2(p.split), r2(a.pw || 0), r2(a.eta === undefined ? 1 : a.eta), idx(SHOTS, a.rt || 'top'), r2(a.cx || 0), a.cz == null ? -1 : r2(a.cz), p.hand > 0 ? 1 : -1, r2(p.en)];

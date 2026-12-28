@@ -369,7 +369,7 @@
         set: false, adj: 0, wing: 'fh', down: null, // set up for the ball: metres still to shuffle, and on which wing
         x: 0, y: id === 0 ? -12.3 : 12.3, vx: 0, vy: 0, run: 0, ready: null, queued: null, rooted: false, step: null, charge: 0, cool: 0, prevD: 1e9,
         seenT: -9, seenD: 1e9, // when the ball was last within reach, and how close it came
-        lead: 0,               // seconds a remote player's own screen runs ahead of the position held here
+        stag: 0, lead: 0,               // seconds a remote player's own screen runs ahead of the position held here
         anim: { kind: 'idle', sub: 'fh', side: 1, t: 0, dur: 0.46 }, in: { x: 0, y: 0 },
         ai: { react: 0, hold: 0, lean: 0, plan: null, wait: 1, ix: 0, iy: 0, sq: 0.7, sax: 0, jit: 0 } };
     }
@@ -733,6 +733,7 @@
     _strike(p, type, ax, ay, charge, err, pace, flub, q, loose) {
       const b = this.ball, s = p.side, an = p.anim;
       const stretch = q.stretch, timing = Math.max(q.early, q.late);
+      if (stretch > 0.3) p.stag = 0.1 + 0.3 * stretch; // thrown off balance by the reach: a moment before the feet are back under the body
       // how hard this ball was to play: reaching, jammed, on the run, or simply coming fast (a serve always counts)
       p.press = Math.max(q.stretch || 0, q.jam || 0, clamp((Math.hypot(p.vx, p.vy) - 1.5) / 3.5, 0, 1), clamp((Math.hypot(b.vx, b.vy, b.vz) - 20) / 14, 0, 1), b.isServe ? 0.6 : 0);
       const run = Math.min(1, Math.hypot(p.vx, p.vy) / p.speed);
@@ -1032,6 +1033,7 @@
         } else if (p.ready) mul = 0.92;
       } else { this._ai(p, dt); ix = p.ai.ix; iy = p.ai.iy; }
       this._swingStep(p);
+      if (p.stag > 0) { p.stag -= dt; mul *= 0.4; }
       stepMove(p, ix, iy, mul, dt);
       p.x += p.vx * dt; p.y += p.vy * dt;
       let x0 = -AREA.x, x1 = AREA.x;

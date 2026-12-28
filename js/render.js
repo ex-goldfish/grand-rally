@@ -46,11 +46,11 @@
        contact at full reach with the hitting shoulder high, the landing on the front foot with the back leg kicking up.
      A pose is [hand x, hand y, racket angle, shoulder turn, off-hand x, off-hand y, shoulder tilt, hip shift, light foot, its step,
      lean, how much of the racket's length shows, in front of the body or behind it, stance width]; x is toward the hitting side. */
-  const CH = 14;
+  const CH = 16;
   function K(t, hx, hy, deg, tw, off, x) {
     x = x || {};
     const o = off === null ? [null, 0.1] : typeof off === 'number' ? [null, off] : off === undefined ? [undefined, 0] : off; // on the handle, at that point up the racket, hanging, or a place
-    return [t, hx, hy, deg * DEG, tw, o[0], o[1], x.tilt || 0, x.hip || 0, x.lift || 0, x.step || 0, x.lean || 0, x.rl === undefined ? 1 : x.rl, x.dz || 0, x.st === undefined ? 1 : x.st];
+    return [t, hx, hy, deg * DEG, tw, o[0], o[1], x.tilt || 0, x.hip || 0, x.lift || 0, x.step || 0, x.lean || 0, x.rl === undefined ? 1 : x.rl, x.dz || 0, x.st === undefined ? 1 : x.st, x.bend || 0, x.fd || 0]; // bend: folded forward at the waist; fd: side-on, the front foot ahead of the back one
   }
   const POSE = {
     fh: [K(0, 0.46, -0.40, -62, 0.62, [0.10, -0.10], { tilt: -0.08, hip: 0.07, lean: 0.02, rl: 0.5, st: 1.1 }),       // the drop: racket below the ball, trailing
@@ -85,13 +85,16 @@
       K(0.24, -0.34, -0.14, 128, -0.2, [0.16, -0.22], { hip: -0.02, lift: 0.8, step: -0.14, rl: 0.8 }),
       K(0.4, -0.36, -0.20, 136, -0.12, [0.20, -0.24], { lift: 0.3, step: -0.2, rl: 0.75 }),
       K(1, 0.12, -0.20, 112, 0, 0.24, { rl: 0.85, dz: 1 })],
-    oh: [K(0, 0.30, 0.14, 96, 0.5, [0.06, 0.62], { tilt: -0.24, lean: -0.03, rl: 0.9, st: 0.6 }),                       // the trophy position
-      K(0.09, 0.14, 0.16, -86, 0.38, [0.02, 0.30], { tilt: -0.14, lean: -0.04, rl: 0.95, dz: -1, st: 0.6 }),            // the drop: racket down behind the back, elbow high
-      K(0.17, 0.20, 0.50, 38, 0.18, [-0.10, 0.02], { tilt: 0.24, lean: -0.07, rl: 0.75, dz: -1, st: 0.6 }),             // up at the ball, edge first
-      K(0.24, 0.16, 0.70, 88, 0, [-0.10, -0.20], { tilt: 0.44, lean: -0.08, st: 0.6 }),                                 // contact at full reach, the hitting shoulder high
-      K(0.36, 0.08, 0.34, 168, -0.3, [-0.12, -0.24], { tilt: 0.24, lean: -0.05, lift: 1.2, rl: 0.75, dz: 1, st: 0.7 }),
-      K(0.56, -0.22, -0.26, 232, -0.52, [-0.14, -0.26], { hip: -0.05, lift: 2.3, step: 0.05, rl: 0.85, dz: 1, st: 0.8 }), // landed on the front foot, the back leg kicked up
-      K(1, -0.24, -0.38, 236, -0.4, [-0.16, -0.28], { hip: -0.03, lift: 0.3, rl: 0.9, dz: 1 })],
+    // The serve: side-on and coiled with the knees bent and the tossing arm up; the legs drive, the racket drops behind the back; shoulder
+    // goes over shoulder up to the ball; contact at full reach off the ground with the trunk tilted away; landing on the front foot inside
+    // the line, the back leg kicked up and the trunk folded over it.
+    oh: [K(0, 0.30, 0.12, 100, 0.95, [0.04, 0.66], { tilt: -0.32, hip: -0.05, lean: 0.04, rl: 0.9, st: 0.5, fd: 1 }),
+      K(0.09, 0.16, 0.14, -86, 0.72, [0.02, 0.34], { tilt: -0.2, hip: -0.03, lean: 0.02, rl: 0.95, dz: -1, st: 0.5, fd: 0.9 }),
+      K(0.17, 0.20, 0.50, 38, 0.34, [-0.10, 0.04], { tilt: 0.22, lean: -0.06, rl: 0.75, dz: -1, st: 0.5, fd: 0.6 }),
+      K(0.24, 0.16, 0.70, 88, 0.04, [-0.12, -0.22], { tilt: 0.46, lean: -0.11, st: 0.5, fd: 0.3 }),
+      K(0.36, 0.06, 0.32, 168, -0.34, [-0.12, -0.24], { tilt: 0.22, lean: -0.07, lift: 1.2, rl: 0.75, dz: 1, st: 0.7, bend: 0.3 }),
+      K(0.56, -0.22, -0.28, 232, -0.6, [-0.14, -0.26], { hip: -0.06, lift: 2.4, step: 0.06, rl: 0.85, dz: 1, st: 0.8, bend: 0.75 }),
+      K(1, -0.24, -0.38, 236, -0.4, [-0.16, -0.28], { hip: -0.03, lift: 0.3, rl: 0.9, dz: 1, bend: 0.25 })],
   };
   const PZ = (...a) => K(0, ...a).slice(1);
   // Prepared and waiting for the ball: the unit turn, by stroke.
@@ -102,9 +105,9 @@
     slb: PZ(-0.14, 0.20, 108, -0.85, 0.26, { hip: -0.04, rl: 0.85, st: 0.8 }),                         // racket up beside the head, the other hand under its throat
   };
   const STAND = {
-    wait: PZ(0.10, -0.26, 116, 0, 0.24, { rl: 0.85, dz: 1 }),        // between shots: both hands on the racket, out in front
-    net: PZ(0.08, -0.15, 108, 0, 0.24, { rl: 0.9, dz: 1 }),          // and higher at the net
-    toss: PZ(0.26, -0.34, 62, 0.2, [0.08, 0.10], { st: 0.6 }),       // about to serve: racket low, the ball hand in front
+    wait: PZ(0.05, -0.33, 160, 0, 0.3, { rl: 0.72, dz: 1 }),         // between shots: both hands on the racket at the waist, its head out to the backhand side
+    net: PZ(0.05, -0.22, 148, 0, 0.3, { rl: 0.78, dz: 1 }),          // and higher at the net
+    toss: PZ(0.20, -0.42, 16, 0.7, [0.13, -0.37], { tilt: -0.04, rl: 0.6, st: 0.5, fd: 1 }), // about to serve: side-on to the net, racket and ball together in front
     trophy: POSE.oh[0].slice(1),
     cheer: PZ(0.30, -0.30, 82, 0.12, [-0.30, 0.30], {}),
     rue: PZ(0.20, -0.44, -72, 0, undefined, {}),
@@ -398,12 +401,12 @@
       // The legs: they bend as the racket goes back (more, the harder the shot is going to be), drive up through the ball,
       // and on a big forehand or a serve the feet leave the ground. Eased, so the body sinks and springs instead of snapping.
       const pw = an.pw || 0, atNet = Math.abs(p.y) < 6.5, live = this.live && an.kind === 'idle';
-      const want = an.kind === 'ready' ? (atNet ? 0.1 : 0.1 + 0.15 * (p.charge || 0)) : an.kind === 'trophy' ? 0.05 + 0.15 * (an.load || 0)
+      const want = an.kind === 'ready' ? (atNet ? 0.1 : 0.1 + 0.15 * (p.charge || 0)) : an.kind === 'trophy' ? 0.06 + 0.2 * (an.load || 0)
         : an.kind === 'swing' ? (0.1 + 0.15 * pw + (an.cz != null && an.sub !== 'oh' ? clamp((0.8 - an.cz) * 0.45, 0, 0.2) : 0)) * Math.max(0, 1 - an.t / (an.cz != null && an.cz < 0.8 ? 0.5 : 0.26)) : moving ? 0.03 : live ? 0.09 : 0.05; // down to a low ball
       const legs = this.legs || (this.legs = [{ v: 0.05, t: time }, { v: 0.05, t: time }]), lg = legs[p.id] || legs[0];
       lg.v += (want - lg.v) * clamp((time - lg.t) * (want < lg.v ? 30 : 13), 0, 1); lg.t = time;
       const crouch = lg.v;
-      const drive = an.kind === 'swing' ? (an.sub === 'oh' ? 0.17 : 0.11 * pw * pw) * Math.sin(Math.PI * clamp((an.t - 0.14) / 0.36, 0, 1)) : 0;
+      const oh = an.sub === 'oh', drive = an.kind === 'swing' ? (oh ? 0.2 : 0.11 * pw * pw) * Math.sin(Math.PI * clamp((an.t - (oh ? 0.1 : 0.14)) / (oh ? 0.34 : 0.36), 0, 1)) : 0; // on a serve the feet are off the ground at contact
 
       let pose;
       if (an.kind === 'swing') pose = kf(POSE[an.sub] || POSE.fh, an.t);
@@ -414,22 +417,29 @@
       else if (an.kind === 'cheer') { pose = STAND.cheer.slice(); pose[5] += Math.sin(time * 16) * 0.05; }
       else if (an.kind === 'rue') pose = STAND.rue;
       else { // carrying the racket on the run; set with both hands on it while the ball is in play
-        const carry = PZ(0.27, -0.36 + (moving ? Math.sin(ph) * 0.05 : 0), 72, 0, undefined, {});
+        const carry = moving ? PZ(0.26, -0.44 + Math.sin(ph) * 0.06, 24, 0, undefined, { rl: 0.62 }) : PZ(0.25, -0.6, -64, 0, undefined, { rl: 0.8 }); // running: racket out in front of the hand; standing: hanging by the side
         pose = live ? blend(atNet ? STAND.net : STAND.wait, carry, mv / 0.6) : carry;
       }
       const busy = an.kind === 'swing' || an.kind === 'ready';
+      // A ball almost out of reach: a long last step towards it with the body thrown that way and low, and it takes a moment afterwards
+      // to get the feet back under the body.
+      let rch = 0, rd = 0;
+      if (an.kind === 'swing' && an.sub !== 'oh' && num(an.cx)) {
+        const g = an.side > 0 ? 0.78 : 0.62, far = clamp((Math.abs(an.cx) - g - 0.18) / (an.side > 0 ? 0.54 : 0.5), 0, 1);
+        if (far > 0) { rd = an.cx > 0 ? 1 : -1; rch = far * (an.t < 0.22 ? ease(an.t / 0.22) : 1 - 0.9 * ease(clamp((an.t - 0.48) / 0.52, 0, 1))); }
+      }
       // The trunk turns, and it has to be seen to: the hips first, the shoulders after them and further. From behind or in front a turned
       // body is narrower, shows its side, carries its spine (or the front of its shirt) off-centre, and has one shoulder nearer to us.
       const tw = pose[3], twH = (an.kind === 'swing' ? kf(POSE[an.sub] || POSE.fh, Math.min(1, an.t + 0.07))[3] : tw) * 0.66;
       const vs = (back ? -1 : 1) * hs, thS = vs * tw * 1.5, thH = vs * twH * 1.5; // a full turn is 86 degrees
       const cS = Math.abs(Math.cos(thS)), sS = Math.sin(thS), cH = Math.abs(Math.cos(thH)), sH = Math.sin(thH);
       const half = Math.hypot(0.21 * cS, 0.115 * sS), halfH = Math.hypot(0.14 * cH, 0.105 * sH), jS = 0.21 * cS; // the outline at the shoulders and at the waist; where the shoulder joints sit
-      const tl = Math.sin(pose[6]) * Math.max(jS, 0.1), tlE = Math.sin(pose[6]) * half * hs;
+      const tlt = pose[6] - rd * hs * rch * 0.3, tl = Math.sin(tlt) * Math.max(jS, 0.1), tlE = Math.sin(tlt) * half * hs; // reaching, the shoulder on the ball's side dips
       const lean0 = dx * mv * 0.12 + (busy ? hs * (an.side || 1) * 0.03 : 0), droop = an.kind === 'rue' ? 0.07 : 0;
-      const hipY = 0.9 - crouch + bob + hop + drive, hipX = lean0 * 0.3 + (moving ? 0 : hs * pose[7]);
-      const shX = lean0 + hs * tw * 0.04 + hs * pose[10], shY = hipY + 0.55 - droop * 0.3 - Math.abs(pose[10]) * 0.08;
+      const hipY = 0.9 - crouch + bob + hop + drive - rch * 0.12, hipX = lean0 * 0.3 + (moving ? 0 : hs * pose[7]) + rd * rch * 0.2;
+      const shX = lean0 + hs * tw * 0.04 + hs * pose[10] + rd * rch * 0.44, shY = hipY + 0.55 - droop * 0.3 - Math.abs(pose[10]) * 0.08 - pose[14] * 0.13 - rch * 0.07;
       const sRx = shX + hs * jS, sRy = shY - 0.04 + tl, sLx = shX - hs * jS, sLy = shY - 0.04 - tl;   // the hitting shoulder and the other one
-      const hdX = shX + (shX - hipX) * 0.22 + hs * tw * 0.02, hdY = shY + 0.2 - droop;
+      const hdX = shX + (shX - hipX) * 0.22 + hs * tw * 0.02, hdY = shY + 0.2 - droop - pose[14] * 0.05;
       const ang = hs > 0 ? pose[2] : Math.PI - pose[2], rl = clamp(pose[11], 0.3, 1.05);
       let hx = shX + hs * pose[0], hy = shY + pose[1];
       if (an.kind === 'swing' && an.cz != null) { // the ball is never quite where the textbook stroke meets it: the hand goes to where it really is
@@ -486,8 +496,9 @@
         const a = ph + (i > 0 ? 0 : Math.PI), sw = Math.sin(a), lift = Math.max(0, Math.cos(a));
         const lt = !moving && (i * hs > 0 ? pose[8] > 0 : pose[8] < 0) ? Math.abs(pose[8]) : 0; // the foot with no weight on it: it lifts, and steps
         const hX = hipX + i * 0.09 * (0.45 + 0.55 * cH);
-        const fx = moving ? hipX + i * 0.1 + dx * sw * 0.34 * mv : i * stW + hs * pose[9] * Math.min(1, lt * 1.6);
-        const fy = (moving ? lift * 0.2 * mv + Math.max(0, sw) * 0.1 * mv * Math.abs(dy) : lt * 0.11) + hop + drive;
+        const out = i === rd ? rch : 0; // the foot on the ball's side goes out under the reach; the other is dragged after it
+        const fx = moving && !rch ? hipX + i * 0.1 + dx * sw * 0.34 * mv : i * stW + hs * pose[9] * Math.min(1, lt * 1.6) + rd * rch * (out ? 0.5 : 0.12);
+        const fy = (moving && !rch ? lift * 0.2 * mv + Math.max(0, sw) * 0.1 * mv * Math.abs(dy) : lt * 0.11 + (back ? -1 : 1) * i * hs * pose[15] * 0.11 + (rch && !out ? rch * 0.05 : 0)) + hop + drive;
         const kx = (hX + fx) / 2 + dx * 0.1 * mv * (0.4 + lift) + i * (0.04 + crouch * 0.4), ky = (hipY + fy) / 2 + 0.03 + lift * 0.06 * mv + lt * 0.03; // bent knees splay out
         seg(hX, hipY, kx, ky, 0.14, look.skin); seg(kx, ky, fx, fy + 0.07, 0.1, look.skin);
         seg(hX, hipY, hX + (kx - hX) * 0.55, hipY + (ky - hipY) * 0.55, 0.18, look.shorts);
