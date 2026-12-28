@@ -434,7 +434,11 @@
       this.state = 'calling'; this.to = to; this.opts = [SURFACES[surface] ? surface : 'hard', FORMATS[format] ? format : 'quick']; this.conn = c;
       this._wire(c, true);
       clearTimeout(this._callT);
-      this._callT = setTimeout(() => { if (this.state === 'calling' && this.conn === c) this._endCall('응답이 없습니다. 상대가 게임을 열어 두었는지 확인하고 다시 신청해 보세요.'); }, 30000);
+      this._callT = setTimeout(() => {
+        if (this.state !== 'calling' || this.conn !== c) return;
+        const d = this._dx, none = d && d.c === c && !(d.host + d.srflx + d.relay); // not one way out was found: this browser or network does not allow direct links at all
+        this._endCall(none ? '이 브라우저나 네트워크가 기기 간 직접 연결을 막고 있어 신청이 닿지 못했습니다. 다른 브라우저나 다른 네트워크에서 해 보세요.' : '응답이 없습니다. 상대가 게임을 열어 두었는지 확인하고 다시 신청해 보세요.');
+      }, 30000);
       this._changed();
     },
     _endCall(note) {
