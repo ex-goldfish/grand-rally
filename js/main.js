@@ -618,7 +618,15 @@
     if (online) { if (mode === 'play') { NET.setPaused(true); netOut(true); } } else pause();
   });
   addEventListener('pagehide', () => { if (online) NET.bye(); });
-  setInterval(() => { if (online && document.hidden) { netIn(); netOut(); } }, 400); // a hidden page gets no frames, but the other side should still hear from it
+  // A page that is hidden, or that the browser has simply stopped drawing, gets no frames, but the other side should still hear
+  // from it: the match stops for both until this screen is back.
+  setInterval(() => {
+    if (!online) return;
+    const still = performance.now() - last > 700;
+    if (!document.hidden && !still) return;
+    if (still && mode === 'play' && !NET.paused) NET.setPaused(true);
+    netIn(); netOut();
+  }, 400);
   addEventListener('resize', layout);
   addEventListener('orientationchange', () => setTimeout(layout, 200));
 
