@@ -143,7 +143,7 @@
       if (tips.serve < 2) hint(touch ? '아무 버튼으로 공을 띄우세요. 칠 때 누르는 버튼이 구질입니다: 플랫은 빠르게, 탑스핀은 안전하게.' : 'Space로 공을 띄우세요. 칠 때 J는 플랫, Space는 킥, K는 슬라이스 서브.', 7);
     } else if (m.practice) { /* the coach does not serve */ }
     else if (tips.recv < 2) {
-      tips.recv++; hint(opts.assist === 'real' ? '노란 원은 공이 튀는 자리입니다. 그보다 두세 걸음 뒤에서 버튼을 누르고 있다가, 고리가 닫히는 순간 떼세요.' : '노란 원은 공이 튀는 자리입니다. 그보다 두세 걸음 뒤에 서서 버튼을 미리 눌러 두세요.', 7);
+      tips.recv++; hint(opts.assist === 'real' ? '노란 원은 공이 튀는 자리, 점선 기둥은 공이 내 자리에 올 때의 높이입니다. 기둥 옆에서 버튼을 누르고 있다가, 고리가 닫히는 순간 떼세요.' : '노란 원은 공이 튀는 자리, 점선 기둥은 공이 내 자리에 올 때의 높이입니다. 기둥 옆에 서서 버튼을 미리 눌러 두세요.', 7);
       if (m.players[1].L) m.players[1].ai.wait = Math.max(m.players[1].ai.wait, 3); // the CPU waits while this is read
     }
     else if (touch && !tips.aim && m.stats[0].points + m.stats[1].points >= 1) { tips.aim = 1; hint('샷 버튼을 누른 채 엄지를 밀면 그쪽으로 칩니다. 스틱은 움직이는 데만 쓰면 됩니다.', 7); }

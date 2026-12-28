@@ -367,6 +367,20 @@
     addMark(x, y) { this.marks.push([x, y]); if (this.marks.length > 90) this.marks.shift(); this._stamp(x, y); }
 
     /* ---------- live layer ---------- */
+    // Where the incoming ball will be, and how high, as it reaches the depth this player is standing at: worked out by flying a copy
+    // of the ball on ahead. n is how many times it will have bounced by then (0: it can be volleyed or smashed).
+    _arrive(m, p) {
+      const b = m.ball, s = this._sim || (this._sim = TG.mkBall()), ev = this._simEv || (this._simEv = []), f = -p.side, yc = p.y + 0.42 * f;
+      if (typeof b.wx !== 'number' || (b.y - yc) * f <= 0) return null;
+      for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'wx', 'wy', 'wz', 'acc', 'bounces', 'rolling', 'gone', 'netCord', 'netHit']) s[k] = b[k];
+      s.mode = 'play';
+      for (let t = 0; t < 2.6; t += 1 / 120) {
+        ev.length = 0; TG.stepBall(s, 1 / 120, m.surf, ev);
+        if (s.gone || s.rolling || s.bounces >= 2) return null;
+        if ((s.y - yc) * f <= 0) return { x: s.x, y: yc, z: s.z, t, n: s.bounces };
+      }
+      return null;
+    }
     _ground(c, x, y, r) { const p = this.P(x, y, 0); c.beginPath(); c.ellipse(p[0], p[1], r * p[2], Math.max(0.5, r * p[2] * this.sq), 0, 0, TAU); return p; }
     _shadow(c, x, y, r, a, night) {
       if (night) { // floodlight masts on both sides throw a faint shadow each way
@@ -544,6 +558,11 @@
           c.beginPath(); c.moveTo(tr[i - 1][0], tr[i - 1][1]); c.lineTo(tr[i][0], tr[i][1]); c.stroke();
         }
       }
+      if (b.mode === 'play' && b.z > 0.25 && !b.rolling) { // a thin stem down to the spot right under the ball: how high it is, at a glance
+        const g = this.P(b.x, b.y, 0);
+        c.strokeStyle = 'rgba(244,241,230,0.34)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(g[0], g[1]); c.stroke();
+        c.fillStyle = 'rgba(244,241,230,0.5)'; c.beginPath(); c.arc(g[0], g[1], 2, 0, TAU); c.fill();
+      }
       if (b.mode !== 'held') { c.fillStyle = hot ? 'rgba(255,186,84,0.34)' : night ? 'rgba(233,255,122,0.24)' : 'rgba(255,255,255,0.3)'; c.beginPath(); c.arc(q[0], q[1], r * (hot ? 3 : 2.5), 0, TAU); c.fill(); } // a real ball is small: the halo keeps it in sight
       const g = c.createRadialGradient(q[0] - r * 0.35, q[1] - r * 0.4, r * 0.1, q[0], q[1], r);
       g.addColorStop(0, '#fbffd4'); g.addColorStop(0.55, BALL); g.addColorStop(1, '#a3ba1c');
@@ -640,6 +659,21 @@
       this._net(c);
       if (!far && b.y > P0.y) { this._ball(c, m, time, night); this._human(c, P0, looks[0], time); }
       else { this._human(c, P0, looks[0], time); if (!far) this._ball(c, m, time, night); }
+      // The arrival mark: a post where the ball will pass the player, with a ring at the height it will have there. Its colour and a
+      // word say what that height means: a volley, a smash, too high to reach, or low.
+      const ar = o.assist && P0.human && b.mode === 'play' && b.live && b.lastHitter === 1 && !b.gone ? this._arrive(m, P0) : null;
+      if (ar && ar.t > 0.1) {
+        // the engine's own limits: reach ends at 2.95 m, above 2 m it is an overhead, and a ball is taken out of the air only within 7 m of the net
+        const deep = ar.n === 0 && Math.abs(P0.y) >= 7, over = ar.z > 2.95, low = ar.z < 0.5;
+        const g0 = this.P(ar.x, ar.y, 0), g1 = this.P(ar.x, ar.y, ar.z), col = over ? '#ff7a59' : low || deep ? '#f0a92e' : BALL;
+        const word = over ? '머리 위' : deep ? '뒤에 떨어짐' : ar.z > 2 ? (Math.abs(P0.y) < 10 ? '스매시' : '높은 공') : low ? '낮은 공' : ar.n === 0 ? '발리' : '';
+        c.globalAlpha = 0.9; c.strokeStyle = col; c.lineWidth = 2;
+        this._ground(c, ar.x, ar.y, 0.2); c.stroke();
+        c.setLineDash([5, 4]); c.beginPath(); c.moveTo(g0[0], g0[1]); c.lineTo(g1[0], g1[1]); c.stroke(); c.setLineDash([]);
+        c.lineWidth = 2.5; c.beginPath(); c.arc(g1[0], g1[1], Math.max(5, 0.1 * g1[2]), 0, TAU); c.stroke();
+        if (word) { c.font = '700 12px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.lineWidth = 3; c.strokeStyle = 'rgba(8,18,28,0.75)'; const ty = g1[1] - Math.max(5, 0.1 * g1[2]) - 4; c.strokeText(word, g1[0], ty); c.fillStyle = col; c.fillText(word, g1[0], ty); }
+        c.globalAlpha = 1;
+      }
 
       for (const r of fx.rings) if (!r.flat) this._ring(c, r);
       for (const p of fx.parts) {

@@ -244,6 +244,7 @@
       rb.x = b.x + e[0]; rb.y = b.y + e[1]; rb.z = Math.max(0, b.z + e[2]); rb.vx = b.vx; rb.vy = b.vy; rb.vz = b.vz;
       rb.gone = b.gone; rb.rolling = b.rolling; rb.mode = b.mode; rb.live = b.live; rb.lastHitter = b.lastHitter; rb.bounces = b.bounces; rb.isServe = b.isServe;
       rb.power = b.power; rb.kind = b.kind; rb.sk = b.sk; rb.land = b.land; rb.holder = b.holder;
+      rb.wx = b.wx; rb.wy = b.wy; rb.wz = b.wz; rb.acc = b.acc; rb.netCord = b.netCord; rb.netHit = b.netHit; // the spin too: the screen works out where the ball is going from it
     }
     update(dt) {
       this.time += dt; this.st += dt;
