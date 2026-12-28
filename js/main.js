@@ -377,7 +377,7 @@
     el.btnCall.disabled = !(N.state === 'calling' || (N.state === 'idle' && N.link === 'up'));
     el.friend.disabled = N.state === 'calling'; el.nick.disabled = N.state === 'calling' || N.state === 'ringing';
     el.btnInvite.disabled = !opts.nick;
-    el.netDiag.textContent = N.state === 'ringing' ? '' : '신청한 사람이 메뉴에서 고른 설정으로 합니다. 내 설정: ' + TG.SURFACES[opts.surface].name + ' 코트 · ' + TG.FORMATS[opts.format].name;
+    el.netDiag.textContent = N.diag() || (N.state === 'ringing' ? '' : '신청한 사람이 메뉴에서 고른 설정으로 합니다. 내 설정: ' + TG.SURFACES[opts.surface].name + ' 코트 · ' + TG.FORMATS[opts.format].name);
   }
   function goOnline(again) { NET.left = opts.hand === 'left'; if (NET.ok && opts.nick) NET.start(opts.nick, again); }
   function setId(v) {

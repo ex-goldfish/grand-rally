@@ -389,8 +389,36 @@
       if (!c || !c.open) return false;
       try { c.send(o); return true; } catch (e) { return false; }
     },
+    // How far a link has got, for the lobby: without it a link that cannot be made looks the same as a friend who is not answering.
+    _watch(c, outgoing) {
+      const dx = { c, out: outgoing, id: fromPeerId(c.peer), ice: '', host: 0, srflx: 0, relay: 0, at: now() }, pc = c.peerConnection;
+      if (outgoing) this._dx = dx; else if (!this._dx || this._dx.c !== this.conn || !this.conn) this._dx = dx;
+      if (!pc || !pc.addEventListener) return;
+      pc.addEventListener('icecandidate', e => {
+        const m = e.candidate && / typ (host|srflx|prflx|relay)/.exec(e.candidate.candidate || '');
+        if (m) { dx[m[1] === 'prflx' ? 'srflx' : m[1]]++; if (this._dx === dx) this._changed(); }
+      });
+      pc.addEventListener('iceconnectionstatechange', () => {
+        dx.ice = pc.iceConnectionState;
+        if (dx.ice === 'failed' && !c.open) { // the two devices found no path to each other
+          const who = '‘' + (dx.id || '상대') + '’ 님';
+          if (c === this.conn && this.state === 'calling') this._endCall(who + '과 직접 연결하지 못했습니다. 두 기기의 네트워크가 직접 연결을 막고 있습니다. 한쪽이 와이파이와 모바일 데이터를 바꿔서 다시 해 보세요.');
+          else if (!outgoing && this.state === 'idle') { this.note = who + '이 신청했지만 직접 연결되지 않았습니다. 한쪽이 와이파이와 모바일 데이터를 바꿔서 다시 해 보세요.'; }
+        }
+        if (this._dx === dx) this._changed();
+      });
+    },
+    diag() {
+      const d = this._dx;
+      if (!d || now() - d.at > 60000 || this.state === 'host' || this.state === 'guest') return '';
+      const ICE = { '': '준비 중', new: '준비 중', checking: '경로 찾는 중', connected: '연결됨', completed: '연결됨', failed: '실패', disconnected: '끊김', closed: '닫힘' };
+      return '진단 · ' + (d.out ? '보낸 신청' : '받은 신청') + (d.id ? ' ‘' + d.id + '’' : '') + ' · 연결: ' + (ICE[d.ice] || d.ice) + ' · 경로 후보: 직접 ' + d.host + ', 공인 ' + d.srflx + ', 중계 ' + d.relay;
+    },
     _wire(c, outgoing) {
-      c.on('open', () => { if (outgoing && c === this.conn && this.state === 'calling') this._tx({ t: 'hi', v: PROTO, nick: this.nick, o: this.opts, lh: this.left ? 1 : 0 }, c); });
+      this._watch(c, outgoing);
+      c.on('open', () => {
+        if (outgoing && c === this.conn && this.state === 'calling') this._tx({ t: 'hi', v: PROTO, nick: this.nick, o: this.opts, lh: this.left ? 1 : 0 }, c);
+      });
       c.on('data', d => { try { this._data(c, d); } catch (e) { /* a malformed message is dropped */ } });
       c.on('close', () => this._closed(c));
       c.on('error', () => this._closed(c));
