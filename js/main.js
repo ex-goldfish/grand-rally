@@ -6,7 +6,7 @@
   for (const id of ['cv', 'hud', 'r0', 'r1', 'tag', 'chip', 'banner', 'bMain', 'bSub', 'hint', 'pad', 'stick', 'knob', 'bTop', 'bSlice', 'bLob',
     'menu', 'help', 'pause', 'result', 'optNote', 'start', 'btnHelp', 'btnHelp2', 'btnHelpClose', 'btnAssist', 'btnSetup', 'setup', 'btnSetupClose', 'bFlat', 'en0', 'en1', 'btnSound', 'btnSound2', 'btnPause', 'btnResume',
     'btnRestart', 'btnQuit', 'btnAgain', 'btnMenu2', 'resTitle', 'resScore', 'resStats', 'resRally', 'resNet', 'pauseNote',
-    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'kvShirt', 'kvShorts', 'kvRacket', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
+    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'kvShirt', 'kvShorts', 'kvRacket', 'charNote', 'charStats', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
   const R = new TG.Renderer(el.cv);
   const STEP = 1 / 120, STORE = 'grand-rally';
   const NOTES = {
@@ -17,7 +17,7 @@
     format: { quick: '3게임. 세 게임을 먼저 따면 이깁니다. 3-3이면 타이브레이크.', set1: '1세트. 여섯 게임 한 세트, 6-6이면 타이브레이크.', set3: '3세트. 두 세트를 먼저 따면 이깁니다.' },
   };
   const TIPS = ['버튼을 누른 채 멈춰 서면 옆의 원이 차오릅니다. 가득 차면 강타!', '공은 몸 옆에서 맞힙니다. 몸으로 오는 공은 비켜설 시간이 필요합니다.', '상대가 치는 순간 멈춰 서 있으면 첫발이 빨라집니다.', '치는 순간 스틱을 기울인 쪽으로 공이 갑니다. 빈 곳을 노리세요.', '슬라이스를 누르며 스틱을 아래로 당기면 드롭샷이 됩니다.'];
-  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', drill: 'mix', shirt: 'white', shorts: 'navy', racket: 'lime' }; // assist easy: the swing is timed for you
+  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', drill: 'mix', shirt: 'white', shorts: 'navy', racket: 'lime', char: 'all' }; // assist easy: the swing is timed for you
   const keys = Object.create(null), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
   const pad = { gp: null, down: {}, aim: false, seen: false }; // a game controller, when one is plugged in
   let mode = 'menu', match = null, demo = null, names = ['나', '루키']; // mode: menu | play | pause | over | lost
@@ -35,6 +35,7 @@
       if (typeof j.sound === 'boolean') opts.sound = j.sound;
       if (j.assist === 'real' || j.assist === 'easy') opts.assist = j.assist;
       if (j.hand === 'left' || j.hand === 'right') opts.hand = j.hand;
+      if (typeof j.char === 'string' && TG.CHARS[j.char]) opts.char = j.char;
       for (const k of ['shirt', 'shorts', 'racket']) if (typeof j[k] === 'string' && TG.KIT[j[k]]) opts[k] = j[k];
       if (j.style === 'random' || TG.STYLES[j.style]) opts.style = j.style;
       if (j.side === 'left' || j.side === 'right') opts.side = j.side;
@@ -53,12 +54,24 @@
     NET.kit = [opts.shirt, opts.shorts, opts.racket];
     if (el.kvShirt) { el.kvShirt.setAttribute('fill', K[opts.shirt]); el.kvShorts.setAttribute('fill', K[opts.shorts]); el.kvRacket.setAttribute('stroke', K[opts.racket]); }
   }
+  // The chosen character: what it is like, and its six abilities as bars.
+  function showChar(v) {
+    const c = TG.CHARS[v] || TG.CHARS.all;
+    NET.char = TG.CHARS[v] ? v : 'all';
+    el.charNote.textContent = c.name + '. ' + c.note + ' 다음 경기부터 적용됩니다.';
+    el.charStats.textContent = '';
+    for (const k of Object.keys(TG.STAT_NAMES)) {
+      const cell = document.createElement('div'), name = document.createElement('span'), bar = document.createElement('u'), fill = document.createElement('i');
+      name.textContent = TG.STAT_NAMES[k] + ' ' + c.st[k]; fill.style.width = (c.st[k] * 20) + '%'; bar.appendChild(fill); cell.appendChild(name); cell.appendChild(bar); el.charStats.appendChild(cell);
+    }
+  }
   function setOpt(k, v, quiet) {
     opts[k] = v;
     document.querySelectorAll('.seg[data-opt="' + k + '"] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
     if (k === 'side' || k === 'size') { el.hud.classList.toggle('swap', opts.side === 'left'); el.hud.classList.toggle('big', opts.size === 'big'); }
     if (k === 'drill') el.drillNote.textContent = NOTES.drill[v];
     if (k === 'shirt' || k === 'shorts' || k === 'racket') applyKit();
+    if (k === 'char') showChar(v);
     if (quiet) return;
     save(); if (NOTES[k] && k !== 'drill') el.optNote.textContent = NOTES[k][v]; AU.ui();
     if (k === 'vib' && v === 'on') buzz(18);
@@ -303,12 +316,12 @@
     layout();
     const S = match.players[1].S; // say how this opponent plays, so there is something to plan against
     if (match.practice) banner('연습 코트', TG.DRILLS[match.practice] + ' · ' + match.surf.name + ' 코트', '', 1.8, true);
-    else banner(names[0] + ' vs ' + names[1], (S ? S.name + (match.players[1].lefty ? ' · 왼손' : '') + ' · ' : '') + match.surf.name + ' 코트 · ' + match.format.name, '', S ? 2.4 : 1.7, true);
+    else banner(names[0] + ' vs ' + names[1], (online && TG.CHARS[NET.oppChar] ? '상대 ' + TG.CHARS[NET.oppChar].name + ' · ' : '') + (S ? S.name + (match.players[1].lefty ? ' · 왼손' : '') + ' · ' : '') + match.surf.name + ' 코트 · ' + match.format.name, '', S ? 2.4 : 1.7, true);
   }
   function startMatch(snap) {
     if (online) { NET.leave(); online = null; applyKit(); }
     AU.init(); syncSound(); AU.ambient(true); AU.ui();
-    match = new TG.Match({ level: opts.level, surface: opts.surface, format: opts.format, assist: opts.assist, style: opts.style, left: opts.hand === 'left', server: !snap && Math.random() < 0.5 ? 1 : 0 }); // a coin toss for the first serve
+    match = new TG.Match({ level: opts.level, surface: opts.surface, format: opts.format, assist: opts.assist, style: opts.style, left: opts.hand === 'left', char: opts.char, server: !snap && Math.random() < 0.5 ? 1 : 0 }); // a coin toss for the first serve
     const fresh = !snap;
     if (snap) match.restore(snap);
     begin(match.level.name);
@@ -317,7 +330,7 @@
   function startPractice() {
     if (online) { NET.leave(); online = null; applyKit(); }
     AU.init(); syncSound(); AU.ambient(false); AU.ui();
-    match = new TG.Match({ practice: opts.drill, surface: opts.surface, assist: opts.assist, left: opts.hand === 'left', level: 'pro' });
+    match = new TG.Match({ practice: opts.drill, surface: opts.surface, assist: opts.assist, left: opts.hand === 'left', char: opts.char, level: 'pro' });
     begin('코치');
   }
   // An online match: the host runs the real one, the guest shows what the host publishes.
@@ -325,10 +338,10 @@
     online = info.role; applyKit();
     AU.init(); syncSound(); AU.ambient(true);
     if (online === 'host') {
-      match = new TG.Match({ versus: true, surface: info.surface, format: info.format, server: Math.random() < 0.5 ? 1 : 0, left: opts.hand === 'left' });
+      match = new TG.Match({ versus: true, surface: info.surface, format: info.format, server: Math.random() < 0.5 ? 1 : 0, left: opts.hand === 'left', char: opts.char, char1: TG.CHARS[NET.oppChar] ? NET.oppChar : 'all' });
       if (NET.oppLeft) { const q = match.players[1]; q.lefty = true; q.hand = -q.hand; } // the other player's own choice of hand
       match.level = { key: 'rival', name: info.name };
-    } else match = new TG.RemoteMatch({ surface: info.surface, format: info.format, name: info.name });
+    } else match = new TG.RemoteMatch({ surface: info.surface, format: info.format, name: info.name, char: opts.char });
     begin(info.name);
   }
   function showPause() {
@@ -727,7 +740,7 @@
     el.optNote.textContent = NOTES.level[opts.level];
     if (data && typeof data.nick === 'string' && TG.idOk(data.nick)) opts.nick = TG.cleanId(data.nick);
     el.nick.value = opts.nick;
-    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'drill', 'shirt', 'shorts', 'racket']) setOpt(k, opts[k], true);
+    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'drill', 'shirt', 'shorts', 'racket', 'char']) setOpt(k, opts[k], true);
     R.fx.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     R.venue = opts.surface;
     syncSound(); layout(); newDemo();

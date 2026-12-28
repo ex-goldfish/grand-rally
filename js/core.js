@@ -56,6 +56,21 @@
   // Practice: no score, a coach feeding balls (or the person serving), and a count of what went in.
   const DRILLS = { mix: '섞어서', fh: '포핸드', bh: '백핸드', run: '좌우 뛰기', net: '발리', serve: '서브' };
   const HUMAN = { speed: 6.0, acc: 11, brk: 14, reach: 1.5 };
+  // The characters a person can play. Six abilities, each from 1 to 5 with 3 the plain standard (the all-rounder is exactly the
+  // player there was before); every character's abilities add up to 18, so a strength is always paid for somewhere else.
+  // After the four playing styles coaches sort players into: all-court, serve-and-volley, aggressive baseliner, counterpuncher.
+  const CHARS = {
+    all: { name: '올라운더', note: '약점 없이 고른 선수입니다.', st: { serve: 3, power: 3, speed: 3, steady: 3, net: 3, stamina: 3 } },
+    server: { name: '강서버', note: '서브로 밀고 네트에서 끝냅니다. 발이 느리고 긴 랠리에 약합니다.', st: { serve: 5, power: 3, speed: 2, steady: 2, net: 4, stamina: 2 } },
+    hitter: { name: '스트로커', note: '베이스라인에서 강타로 몰아붙입니다. 실수가 잦고 발리가 서툽니다.', st: { serve: 4, power: 5, speed: 3, steady: 2, net: 1, stamina: 3 } },
+    runner: { name: '수비수', note: '빠른 발로 다 받아내며 실수가 적습니다. 서브와 한 방이 약합니다.', st: { serve: 1, power: 2, speed: 5, steady: 5, net: 1, stamina: 4 } },
+  };
+  const STAT_NAMES = { serve: '서브', power: '파워', speed: '스피드', steady: '안정감', net: '네트', stamina: '체력' };
+  function charMul(key) { // what the abilities do: multipliers on serve speed, stroke pace, running, scatter, volleys and tiring
+    const s = (CHARS[key] || CHARS.all).st, at = (n, a) => a[Math.max(1, Math.min(5, n | 0)) - 1];
+    return { key: CHARS[key] ? key : 'all', serve: at(s.serve, [0.93, 0.965, 1, 1.035, 1.07]), pace: at(s.power, [0.93, 0.965, 1, 1.03, 1.06]), speed: at(s.speed, [0.92, 0.96, 1, 1.04, 1.08]),
+      err: at(s.steady, [1.3, 1.15, 1, 0.88, 0.78]), vpace: at(s.net, [0.94, 0.97, 1, 1.03, 1.06]), verr: at(s.net, [1.35, 1.15, 1, 0.88, 0.78]), tire: at(s.stamina, [1.4, 1.2, 1, 0.85, 0.72]) };
+  }
   // Where a stroke meets the ball, in metres from the body: side (out towards that wing) and front (towards the net) of the ideal
   // contact, and max, the furthest the racket can be stretched. Closer than jam and the swing is cramped.
   const BODY = {
@@ -336,6 +351,7 @@
       this.assist = o.assist === 'real' ? 'real' : 'easy'; // real: the person times the swing by letting go of the button // both sides people: the far player's input arrives over the network
       this.style = STYLES[o.style] || null; // the opponent's way of playing; null: drawn at random
       this.left = !!o.left;                 // the person is left-handed
+      this.char = o.char; this.char1 = o.char1; // the characters the two people play (the second only in a match between two people)
       this.practice = DRILLS[o.practice] ? o.practice : null; // a drill instead of a match
       this.drill = { n: 0, ok: 0, streak: 0, best: 0, fed: 0 };
       this.score = new Score(this.format);
@@ -359,9 +375,10 @@
       const human = !this.demo && (id === 0 || this.versus), L = human ? null : (this.demo ? LEVELS.pro : this.level);
       const S = human ? null : (!this.demo && this.style) || STYLES[STYLE_KEYS[(rnd() * STYLE_KEYS.length) | 0]];
       const lefty = human ? id === 0 && this.left : rnd() < 0.12;
+      const C = human ? charMul(id === 0 ? this.char : this.char1) : null; // a person plays a character; the CPU has its level and style
       // hand: which way the racket side lies along x (a right-hander at the near end has it at +x)
       return { id, side: id === 0 ? -1 : 1, hand: (id === 0 ? 1 : -1) * (lefty ? -1 : 1), lefty, human, L, S,
-        speed: human ? HUMAN.speed : L.speed * (S.speed || 1), acc: human ? HUMAN.acc : L.acc, brk: human ? HUMAN.brk : L.brk, reach: BODY.fh.max,
+        speed: human ? HUMAN.speed * C.speed : L.speed * (S.speed || 1), acc: human ? HUMAN.acc * C.speed : L.acc, brk: human ? HUMAN.brk * C.speed : L.brk, reach: BODY.fh.max, C,
         auto: !human || this.versus || this.assist !== 'real', // the swing goes off by itself at the right moment
         en: 1, enMax: 1,   // energy: sprinting spends it, and tired legs and arms are slower and wilder
         split: 0,          // seconds left of the quick first push after a split step
@@ -461,7 +478,7 @@
       this.state = 'rally'; this.st = 0; this.rallyHits = 0;
       if (first) this.stats[p.id].first++;
       if (p.S && rnd() < p.S.sv * (first ? 1 : 0.25)) p.ai.rush = true; // serve and volley, mostly behind a first serve
-      this._hit(p.id, 'serve', tx, -s * Math.max(1.5, depth), S.v * (p.L ? Math.min(0.99, p.L.srv * (p.S.srv || 1)) : 1), S.top, S.side * p.hand * -s, { clear: S.clear, netFail, power: sk === 'flat' && q >= 0.95 ? 1 : 0, sk });
+      this._hit(p.id, 'serve', tx, -s * Math.max(1.5, depth), S.v * (p.L ? Math.min(0.99, p.L.srv * (p.S.srv || 1)) : p.C ? p.C.serve : 1), S.top, S.side * p.hand * -s, { clear: S.clear, netFail, power: sk === 'flat' && q >= 0.95 ? 1 : 0, sk });
       this.lastServe = Math.round(Math.hypot(b.vx, b.vy, b.vz) * 3.6); // the speed the ball really leaves at
       this.emit({ type: 'serve', pid: p.id, q, kmh: this.lastServe, second: !first, sk });
     }
@@ -759,23 +776,24 @@
         power = (0.85 + 0.27 * charge) * (1 - 0.22 * stretch) * (1 - 0.3 * q.jam) * (1 - 0.2 * q.late) * (1 - 0.18 * high - 0.12 * low) * (q.wing === 'bh' ? 0.94 : 1) * (0.94 + 0.06 * p.en);
         if (charge >= 0.98 && !stretch && !q.jam && timing < 0.3 && high + low < 0.3 && (kind === 'top' || kind === 'flat' || kind === 'volley')) { power *= 1.05; full = true; }
       }
-      v *= power * pace;
+      const C = p.C, vol = kind === 'volley' || kind === 'smash', ce = C ? (vol ? C.verr : C.err) : 1; // the character's hand: harder or softer, steadier or wilder
+      v *= power * pace * (C ? (vol ? C.vpace : C.pace) : 1);
       if (kind === 'top' || kind === 'flat') top *= 0.8 + 0.3 * charge;
       // scatter grows when the ball is met off the sweet spot (stretched, jammed, early, late, too low or too high), on the run,
       // rushed, tired, or when the ball arrives spinning hard; it shrinks with a set-up swing. loose is the same thing for a CPU
       // player whose feet are always right.
       const rush = clamp((Math.hypot(b.vx, b.vy) - 11) / 9, 0, 1); // a fast incoming ball is harder to control
       const off = Math.max(stretch, 0.85 * q.jam, 0.9 * timing, 0.7 * high, 0.65 * low, loose || 0);
-      const sig = Math.max(0.1, (0.2 + 0.85 * off * off + 0.22 * run + 0.3 * rush - 0.1 * charge + 0.12 * (1 - p.en) + 0.1 * Math.min(1, Math.abs(topspin(b)) / 4000)) * err);
+      const sig = Math.max(0.1, (0.2 + 0.85 * off * off + 0.22 * run + 0.3 * rush - 0.1 * charge + 0.12 * (1 - p.en) + 0.1 * Math.min(1, Math.abs(topspin(b)) / 4000)) * err * ce);
       tx += gauss() * sig * (kind === 'flat' ? 1.15 : 1); depth += gauss() * sig * 1.25 * wild;
       // met early the ball is pulled across the body, met late it is pushed out the other way
       tx += (q.wing === 'bh' ? 1 : -1) * (q.early - q.late) * 1.7 * p.hand;
       const lift = kind === 'top' || kind === 'flat' ? 0.1 * low * low : 0; // a low ball hit hard finds the net
-      let netFail = rnd() < ((0.006 + 0.012 * rush + 0.12 * stretch * stretch * stretch + 0.09 * q.late * q.late + 0.07 * q.jam * q.jam + lift) * (kind === 'flat' ? 1.6 : 1)) * err;
+      let netFail = rnd() < ((0.006 + 0.012 * rush + 0.12 * stretch * stretch * stretch + 0.09 * q.late * q.late + 0.07 * q.jam * q.jam + lift) * (kind === 'flat' ? 1.6 : 1)) * err * ce;
       if (flub) { if (rnd() < 0.5) netFail = true; else depth += 2.4 + rnd() * 2; }
       if (an.kind !== 'swing') { an.kind = 'swing'; an.sub = q.wing === 'oh' ? 'oh' : q.wing; an.wing = q.wing; an.t = BODY.swing / 0.5; an.dur = 0.5; }
       p.cool = 0.3; p.ready = null; p.charge = 0; p.set = false;
-      p.en = Math.max(0, p.en - 0.006 - 0.008 * charge);
+      p.en = Math.max(0, p.en - (0.006 + 0.008 * charge) * (C ? C.tire : 1));
       this._hit(p.id, kind, tx, -s * Math.max(1.2, depth), v, top, 0, { clear, netFail, power: full ? 1 : 0, wing: q.wing, tim: q.late - q.early, jam: q.jam, stretch });
     }
     // Start the forward swing: contact comes lead seconds from now, wherever the ball is by then. o carries what a CPU player
@@ -1043,7 +1061,7 @@
       if (p.y < y0) { p.y = y0; p.vy = 0; } else if (p.y > y1) { p.y = y1; p.vy = 0; }
       const sp = Math.hypot(p.vx, p.vy);
       p.run += sp * dt * 2.6;
-      if (st === 'rally') { const eff = sp / p.speed; p.en = clamp(p.en + (eff > 0.55 ? -0.05 * eff * eff : 0.02) * dt, 0, p.enMax); } // sprinting spends energy
+      if (st === 'rally') { const eff = sp / p.speed; p.en = clamp(p.en + (eff > 0.55 ? -0.05 * eff * eff * (p.C ? p.C.tire : 1) : 0.02) * dt, 0, p.enMax); } // sprinting spends energy
     }
     update(dt) {
       this.time += dt; this.st += dt; this.sinceHit += dt;
@@ -1073,5 +1091,5 @@
     }
   }
 
-  Object.assign(TG, { G, COURT, AREA, SURFACES, LEVELS, STYLES, FORMATS, DRILLS, HUMAN, SERVE_CLOCK, LINE, lineCall, BODY, BALL, RPM, stepMove, mkBall, topspin, TOSS, netH, stepBall, launch, aimPoint, Score, Match, clamp, lerp });
+  Object.assign(TG, { CHARS, STAT_NAMES, charMul, G, COURT, AREA, SURFACES, LEVELS, STYLES, FORMATS, DRILLS, HUMAN, SERVE_CLOCK, LINE, lineCall, BODY, BALL, RPM, stepMove, mkBall, topspin, TOSS, netH, stepBall, launch, aimPoint, Score, Match, clamp, lerp });
 })(typeof window !== 'undefined' ? window : globalThis);

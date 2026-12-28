@@ -36,6 +36,7 @@
     return t.slice(0, 10);
   }
   const idOk = s => cleanId(s).length >= 2;
+  const readChar = v => (typeof v === 'string' && TG.CHARS[v] ? v : 'all'); // the character the other person plays
   const readKit = v => (Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'string' && x.length <= 12) ? v.slice() : null); // the other player's colours, as three palette names
   const sameId = (a, b) => cleanId(a).toLowerCase() === cleanId(b).toLowerCase();
   // The signalling server takes plain letters and digits only, so the ID goes there as the hex of its bytes.
@@ -134,6 +135,7 @@
       this.time = 0; this.st = 0; this.state = 'idle'; this.serveNum = 1; this.rallyHits = 0; this.tossIdeal = TOSS.ideal - BODY.swing;
       this.phase = 0; this.paused = 0; this.again = 0;
       this.players = [view(0), view(1)];
+      const cm = TG.charMul(o.char), me = this.players[0]; me.speed *= cm.speed; me.acc *= cm.speed; me.brk *= cm.speed; // my own legs, for moving at once on this screen
       this.ball = mkBall();   // as drawn
       this._b = mkBall();     // as simulated from the last snapshot
       this._err = [0, 0, 0]; this._oerr = [0, 0];
@@ -288,7 +290,7 @@
     ok: false,         // this page can play online at all
     link: 'off',       // the signalling server: off | connecting | up | down | taken
     state: 'off',      // off | idle | calling | ringing | host | guest
-    id: '', nick: '', left: false, note: '', kit: null, oppKit: null,
+    id: '', nick: '', left: false, note: '', kit: null, oppKit: null, char: 'all', oppChar: 'all',
     from: null,        // an incoming challenge: { id, surface, format }
     to: '',            // who is being challenged
     peer: null, conn: null, oppNick: '', oppLeft: false, opts: null, mid: 0,
@@ -326,7 +328,7 @@
     },
     _open() {
       let peer;
-      this.link = 'connecting';
+      if (this.link !== 'taken') this.link = 'connecting';
       try { peer = new root.Peer(peerId(this.id), Object.assign({ debug: 0 }, root.__GR_SERVER || {})); }
       catch (e) { this.link = 'down'; this._retry(); this._changed(); return; }
       this.peer = peer;
@@ -355,9 +357,12 @@
           return;
         }
         if (type === 'unavailable-id') { // somebody is online under this ID; right after a reload it can be this page's own earlier visit
+          // Somebody is online under this ID. After a reload it is usually this page's own earlier visit, which the server may
+          // go on holding for some seconds: so try again a few times before saying so, and keep trying quietly after that.
           this.peer = null; clearTimeout(this._again); // the library closes this one itself
-          if (this._taken++ < 1) { this.link = 'connecting'; this._again = setTimeout(() => { if (!this.peer && this.id && this.link === 'connecting') this._open(); }, 2500); }
-          else { this.link = 'taken'; this.state = 'off'; }
+          const n = this._taken++;
+          if (n >= 3) { this.link = 'taken'; this.state = 'off'; } else this.link = 'connecting';
+          this._again = setTimeout(() => { if (!this.peer && this.id && (this.link === 'connecting' || this.link === 'taken')) this._open(); }, n < 3 ? 2500 : 6000);
           this._changed(); return;
         }
         if (type === 'browser-incompatible') { this.ok = false; this._drop(); this._changed(); return; }
@@ -429,7 +434,7 @@
     _wire(c, outgoing) {
       this._watch(c, outgoing);
       c.on('open', () => {
-        if (outgoing && c === this.conn && this.state === 'calling') this._tx({ t: 'hi', v: PROTO, nick: this.nick, o: this.opts, lh: this.left ? 1 : 0, kit: this.kit }, c);
+        if (outgoing && c === this.conn && this.state === 'calling') this._tx({ t: 'hi', v: PROTO, nick: this.nick, o: this.opts, lh: this.left ? 1 : 0, kit: this.kit, ch: this.char }, c);
       });
       c.on('data', d => { try { this._data(c, d); } catch (e) { /* a malformed message is dropped */ } });
       c.on('close', () => this._closed(c));
@@ -466,7 +471,7 @@
     accept() {
       const f = this.from;
       if (this.state !== 'ringing' || !f) return;
-      if (!this._tx({ t: 'ok', v: PROTO, nick: this.nick, lh: this.left ? 1 : 0, kit: this.kit })) { this._endCall('상대와 연결이 끊겼습니다.'); return; }
+      if (!this._tx({ t: 'ok', v: PROTO, nick: this.nick, lh: this.left ? 1 : 0, kit: this.kit, ch: this.char })) { this._endCall('상대와 연결이 끊겼습니다.'); return; }
       this.from = null;
       this._begin('guest', f.id, f.surface, f.format);
     },
@@ -482,11 +487,11 @@
         if (this.state !== 'idle' || (this.busy && this.busy())) { no('busy'); return; }
         this.state = 'ringing'; this.conn = c; this.note = '';
         this.from = { id: sameId(d.nick, id) ? cleanId(d.nick) : id, surface: SURFACES[o[0]] ? o[0] : 'hard', format: FORMATS[o[1]] ? o[1] : 'quick' };
-        this.oppLeft = !!d.lh; this.oppKit = readKit(d.kit);
+        this.oppLeft = !!d.lh; this.oppKit = readKit(d.kit); this.oppChar = readChar(d.ch);
         this._changed(); return;
       }
       if (!mine) return;
-      if (d.t === 'ok') { if (this.state === 'calling') { clearTimeout(this._callT); this.oppLeft = !!d.lh; this.oppKit = readKit(d.kit); this._begin('host', sameId(d.nick, this.to) ? cleanId(d.nick) : this.to, this.opts[0], this.opts[1]); } return; }
+      if (d.t === 'ok') { if (this.state === 'calling') { clearTimeout(this._callT); this.oppLeft = !!d.lh; this.oppKit = readKit(d.kit); this.oppChar = readChar(d.ch); this._begin('host', sameId(d.nick, this.to) ? cleanId(d.nick) : this.to, this.opts[0], this.opts[1]); } return; }
       if (d.t === 'no') { if (this.state === 'calling') this._endCall(WHY[d.why] || WHY.declined); return; }
       if (d.t === 'bye') { this._closed(c, true); return; }
       if ((d.t === 's' && this.state === 'guest') || (d.t === 'g' && this.state === 'host')) { this._in = d; this._inAt = now(); }

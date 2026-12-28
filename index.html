@@ -188,7 +188,7 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
     <button id="start" type="button">경기 시작</button>
     <button id="btnDrill" type="button">연습 코트</button>
     <button id="btnOnline" type="button" hidden>친구와 온라인 대전</button>
-    <div class="links"><button id="btnHelp" type="button">조작법 보기</button><button id="btnSound" type="button">소리 끄기</button><button id="btnAssist" type="button">타이밍: 자동</button><button id="btnSetup" type="button">설정</button></div>
+    <div class="links"><button id="btnHelp" type="button">조작법 보기</button><button id="btnSound" type="button">소리 끄기</button><button id="btnAssist" type="button">타이밍: 자동</button><button id="btnSetup" type="button">내 선수 · 설정</button></div>
   </div>
 </section>
 
@@ -219,6 +219,11 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
 .diag{margin:0;padding:8px 10px;border:1px dashed var(--rule);font:500 12px/1.5 var(--body);color:var(--dim);font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text}
 .diag:empty{display:none}
 #online .field,#idSheet .field{grid-template-columns:70px 1fr}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px;font:600 11px/1 var(--body);color:var(--dim)}
+#setup .stats div{display:block}
+#setup .stats span{display:block;margin-bottom:5px;white-space:nowrap}
+.stats u{display:block;height:5px;background:rgba(244,241,230,.16);text-decoration:none}
+.stats u i{display:block;height:100%;background:var(--ball)}
 .kit{display:flex;gap:12px;align-items:center}
 .kit svg{flex:none;background:rgba(244,241,230,.1);border-radius:4px}
 .kit .note{margin:0}
@@ -279,7 +284,7 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
 </section>
 <section id="setup" class="sheet" hidden>
   <div class="card">
-    <h2>설정</h2>
+    <h2>내 선수 · 설정</h2>
     <div class="rule"></div>
     <div class="kit">
       <svg viewBox="0 0 64 74" width="60" height="70" aria-hidden="true">
@@ -287,8 +292,11 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
         <circle cx="26" cy="11" r="8" fill="#e7b48c"/><rect x="13" y="21" width="26" height="25" rx="4" id="kvShirt" fill="#f4f1e6"/><rect x="14" y="44" width="24" height="13" rx="2" id="kvShorts" fill="#14273b"/>
         <rect x="16.5" y="57" width="6.5" height="13" fill="#e7b48c"/><rect x="29" y="57" width="6.5" height="13" fill="#e7b48c"/><rect x="38" y="30" width="5" height="12" rx="2.5" fill="#e7b48c"/>
       </svg>
-      <p class="note">내 선수의 옷과 라켓 색입니다. 온라인 대전에서는 상대 화면에도 이 색으로 보입니다.</p>
+      <p class="note">내 선수입니다. 선수마다 능력치가 다르고, 옷과 라켓 색은 온라인 대전에서 상대 화면에도 그대로 보입니다.</p>
     </div>
+    <div class="opt"><span>선수</span><div class="seg two" data-opt="char"><button type="button" data-v="all">올라운더</button><button type="button" data-v="server">강서버</button><button type="button" data-v="hitter">스트로커</button><button type="button" data-v="runner">수비수</button></div></div>
+    <p class="note" id="charNote"></p>
+    <div class="stats" id="charStats"></div>
     <div class="opt"><span>상의</span><div class="seg sw" data-opt="shirt"></div></div>
     <div class="opt"><span>하의</span><div class="seg sw" data-opt="shorts"></div></div>
     <div class="opt"><span>라켓</span><div class="seg sw" data-opt="racket"></div></div>
@@ -382,11 +390,11 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
   </div>
 </section>
 </div>
-<script src="js/core.js?v=8"></script>
-<script src="js/peerjs.min.js?v=8"></script>
-<script src="js/net.js?v=8"></script>
-<script src="js/audio.js?v=8"></script>
-<script src="js/render.js?v=8"></script>
-<script src="js/main.js?v=8"></script>
+<script src="js/core.js?v=9"></script>
+<script src="js/peerjs.min.js?v=9"></script>
+<script src="js/net.js?v=9"></script>
+<script src="js/audio.js?v=9"></script>
+<script src="js/render.js?v=9"></script>
+<script src="js/main.js?v=9"></script>
 </body>
 </html>
