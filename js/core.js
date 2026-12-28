@@ -15,7 +15,7 @@
 
   const G = 9.81;
   const COURT = { halfW: 4.115, halfL: 11.885, service: 6.4, netMid: 0.914, netPost: 1.07, postX: 4.75 };
-  const AREA = { x: 5.5, back: 15, net: 0.7, wallX: 8.6, wallY: 17, wallH: 1.25 };
+  const AREA = { x: 5.5, back: 16.5, net: 0.7, wallX: 8.6, wallY: 18.2, wallH: 1.25 }; // back: 4.6 m behind the baseline, room to let a deep ball come up before hitting it
   const LINE = 0.05; // a ball touching the line is in
   const netH = x => COURT.netMid + (COURT.netPost - COURT.netMid) * Math.min(1, (x / COURT.postX) * (x / COURT.postX));
 

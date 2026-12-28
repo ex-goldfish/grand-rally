@@ -198,7 +198,7 @@
     // Choose the camera pitch that shows the whole playing area as large as the given rectangle allows:
     // steep on a tall phone, flatter on a wide screen.
     fit() {
-      const r = this.rect, key = [[-5.9, -15.3, 0], [5.9, -15.3, 0], [-5.9, 14.9, 0], [5.9, 14.9, 0], [0, 14.9, 2.4]];
+      const r = this.rect, B = AREA.back, key = [[-5.9, -B - 0.3, 0], [5.9, -B - 0.3, 0], [-5.9, B - 0.1, 0], [5.9, B - 0.1, 0], [0, B - 0.1, 2.4]];
       let best = null;
       this.f = 1; this.ox = 0; this.oy = 0;
       for (let deg = 30; deg <= 58; deg++) {

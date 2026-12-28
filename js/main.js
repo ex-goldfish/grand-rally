@@ -94,9 +94,10 @@
       row.children[3].textContent = s.ptText(i);
     }
   }
-  function banner(main, sub, tone, dur) {
+  // big: across the court, for the moments when play has stopped anyway; otherwise a small one up by the scoreboard, clear of the play
+  function banner(main, sub, tone, dur, big) {
     el.bMain.textContent = main; el.bSub.textContent = sub || '';
-    el.banner.className = tone || '';
+    el.banner.className = (tone || '') + (big ? ' big' : '');
     void el.banner.offsetWidth; // restart the sweep
     el.banner.classList.add('on');
     bannerLeft = dur;
@@ -120,7 +121,7 @@
       if (tips.serve < 2) hint(touch ? '아무 버튼으로 공을 띄우세요. 칠 때 누르는 버튼이 구질입니다: 플랫은 빠르게, 탑스핀은 안전하게.' : 'Space로 공을 띄우세요. 칠 때 J는 플랫, Space는 킥, K는 슬라이스 서브.', 7);
     } else if (m.practice) { /* the coach does not serve */ }
     else if (tips.recv < 2) {
-      tips.recv++; hint(opts.assist === 'real' ? '노란 원으로 가서 버튼을 누르고 있다가, 고리가 닫히는 순간 떼세요.' : '공이 떨어질 노란 원으로 가서 버튼을 미리 눌러 두세요.', 7);
+      tips.recv++; hint(opts.assist === 'real' ? '노란 원은 공이 튀는 자리입니다. 그보다 두세 걸음 뒤에서 버튼을 누르고 있다가, 고리가 닫히는 순간 떼세요.' : '노란 원은 공이 튀는 자리입니다. 그보다 두세 걸음 뒤에 서서 버튼을 미리 눌러 두세요.', 7);
       if (m.players[1].L) m.players[1].ai.wait = Math.max(m.players[1].ai.wait, 3); // the CPU waits while this is read
     }
     else if (touch && !tips.aim && m.stats[0].points + m.stats[1].points >= 1) { tips.aim = 1; hint('샷 버튼을 누른 채 엄지를 밀면 그쪽으로 칩니다. 스틱은 움직이는 데만 쓰면 됩니다.', 7); }
@@ -246,8 +247,8 @@
         m.after(1.05, () => {
           board();
           const w = names[e.winner];
-          if (r.match) { banner('게임 · 세트 · 매치', w, tone, 1.7); AU.jingle(mine ? 'win' : 'lose'); }
-          else if (r.set) { banner('세트', w, tone, 1.6); AU.jingle('set'); }
+          if (r.match) { banner('게임 · 세트 · 매치', w, tone, 1.7, true); AU.jingle(mine ? 'win' : 'lose'); }
+          else if (r.set) { banner('세트', w, tone, 1.6, true); AU.jingle('set'); }
           else if (r.game) { banner('게임', w, tone, 1.5); AU.jingle('game'); }
           else { const c = m.score.callText(names); banner(c.main, c.sub, '', 1.05); }
         });
@@ -292,8 +293,8 @@
     board(); chip(''); hint(''); el.tag.textContent = ''; el.eye.className = ''; el.co.classList.remove('on'); R.speed = null; clockTxt = '';  el.clock.textContent = '';
     layout();
     const S = match.players[1].S; // say how this opponent plays, so there is something to plan against
-    if (match.practice) banner('연습 코트', TG.DRILLS[match.practice] + ' · ' + match.surf.name + ' 코트', '', 1.8);
-    else banner(names[0] + ' vs ' + names[1], (S ? S.name + (match.players[1].lefty ? ' · 왼손' : '') + ' · ' : '') + match.surf.name + ' 코트 · ' + match.format.name, '', S ? 2.4 : 1.7);
+    if (match.practice) banner('연습 코트', TG.DRILLS[match.practice] + ' · ' + match.surf.name + ' 코트', '', 1.8, true);
+    else banner(names[0] + ' vs ' + names[1], (S ? S.name + (match.players[1].lefty ? ' · 왼손' : '') + ' · ' : '') + match.surf.name + ' 코트 · ' + match.format.name, '', S ? 2.4 : 1.7, true);
   }
   function startMatch(snap) {
     if (online) { NET.leave(); online = null; }
@@ -302,7 +303,7 @@
     const fresh = !snap;
     if (snap) match.restore(snap);
     begin(match.level.name);
-    if (fresh) { const m = match; m.after(2.55, () => { if (match === m && mode !== 'menu') banner('코인 토스', m.score.server === 0 ? '내가 먼저 서브합니다' : names[1] + ' 서브로 시작합니다', '', 1.5); }); }
+    if (fresh) { const m = match; m.after(2.55, () => { if (match === m && mode !== 'menu') banner('코인 토스', m.score.server === 0 ? '내가 먼저 서브합니다' : names[1] + ' 서브로 시작합니다', '', 1.5, true); }); }
   }
   function startPractice() {
     if (online) { NET.leave(); online = null; }
