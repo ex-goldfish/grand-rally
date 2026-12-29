@@ -213,6 +213,8 @@
         fx.spark(e.x, e.y, e.z, e.power > 0);
         if (e.kind === 'smash') fx.kick(5); else if (e.power) fx.kick(3.5);
         if (quiet) break;
+        if (e.wing === 'tw') banner('트위너!', e.pid === 0 ? '다리 사이로 받아쳤습니다' : names[1] + '의 다리 사이 샷', e.pid === 0 ? 'good' : '', 1.1);
+        else if (e.kind === 'smash' && e.z > 2.95) banner('점프 스매시!', e.pid === 0 ? '뛰어올라 내리쳤습니다' : names[1] + '의 점프 스매시', e.pid === 0 ? 'good' : '', 1.1);
         AU.hit(e.kind, e.power);
         if (e.pid === 0) {
           buzz(e.power ? 24 : e.jam > 0.45 || e.stretch > 0.6 ? [8, 40, 8] : 10);

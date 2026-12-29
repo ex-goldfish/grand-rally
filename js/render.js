@@ -87,6 +87,12 @@
       K(0.24, -0.34, -0.14, 128, -0.2, [0.16, -0.22], { hip: -0.02, lift: 0.8, step: -0.14, rl: 0.8 }),
       K(0.4, -0.36, -0.20, 136, -0.12, [0.20, -0.24], { lift: 0.3, step: -0.2, rl: 0.75 }),
       K(1, 0.12, -0.20, 112, 0, 0.24, { rl: 0.85, dz: 1 })],
+    // Between the legs, back to the net: bent double over the ball, the racket flicked down and through under the body.
+    tw: [K(0, 0.2, -0.2, 60, 0, [-0.2, -0.25], { st: 1.3, bend: 0.6 }),
+      K(0.14, 0.08, -0.55, -60, 0, [-0.24, -0.3], { st: 1.6, bend: 1.6, rl: 0.8 }),
+      K(0.24, 0, -0.82, -92, 0, [-0.26, -0.32], { st: 1.7, bend: 2.2, rl: 0.6, dz: 1 }),
+      K(0.4, -0.02, -0.7, -104, 0, [-0.26, -0.3], { st: 1.6, bend: 2, rl: 0.45, dz: 1 }),
+      K(1, 0.2, -0.4, 40, 0, [-0.2, -0.25], { st: 1.1, bend: 0.3 })],
     // The serve: side-on and coiled with the knees bent and the tossing arm up; the legs drive, the racket drops behind the back; shoulder
     // goes over shoulder up to the ball; contact at full reach off the ground with the trunk tilted away; landing on the front foot inside
     // the line, the back leg kicked up and the trunk folded over it.
@@ -109,6 +115,7 @@
   const STAND = {
     wait: PZ(0.05, -0.33, 160, 0, 0.3, { rl: 0.72, dz: 1 }),         // between shots: both hands on the racket at the waist, its head out to the backhand side
     net: PZ(0.05, -0.22, 148, 0, 0.3, { rl: 0.78, dz: 1 }),          // and higher at the net
+    recv: PZ(0.03, -0.2, 138, 0, 0.3, { rl: 0.8, dz: 1, st: 1.2, bend: 0.55 }), // waiting for a serve: low and wide, leaning in, the racket up in front in both hands
     toss: PZ(0.20, -0.42, 16, 0.7, [0.13, -0.37], { tilt: -0.04, rl: 0.6, st: 0.5, fd: 1 }), // about to serve: side-on to the net, racket and ball together in front
     trophy: POSE.oh[0].slice(1),
     cheer: PZ(0.30, -0.30, 82, 0.12, [-0.30, 0.30], {}),
@@ -408,21 +415,36 @@
       c.lineWidth = Math.max(1.5, 0.05 * k); c.beginPath(); c.moveTo(s0[0], s0[1]); c.lineTo(s1[0], s1[1]); c.stroke();
     }
     _human(c, p, look, time) {
-      const q = this.P(p.x, p.y, 0), K = q[2], sx = q[0], sy = q[1], hs = p.hand, back = p.side === -1, an = p.anim; // drawn at true size
+      const q = this.P(p.x, p.y, 0), K = q[2], sx = q[0], sy = q[1], an = p.anim, T = this.turned || (this.turned = [false, false]); // drawn at true size
+      // Turned round: sprinting away from the net after a ball that has gone over, and for the shot between the legs, the player
+      // is seen from the other side (the near player's face, the far player's back).
+      if (an.kind === 'swing') T[p.id] = an.sub === 'tw';
+      else T[p.id] = !!p.turn && an.kind !== 'ready';
+      const hs = T[p.id] ? -p.hand : p.hand, back = (p.side === -1) !== T[p.id];
       const X = v => sx + v * K, Y = v => sy - v * K;
       const sp = Math.hypot(p.vx, p.vy), mv = Math.min(1, sp / 5), moving = sp > 0.25;
       const dx = moving ? p.vx / sp : 0, dy = moving ? p.vy / sp : 0, ph = p.run;
-      const hop = p.split > 0.2 ? Math.sin((0.34 - p.split) / 0.14 * Math.PI) * 0.07 : 0; // the split step
-      const bob = moving ? Math.abs(Math.sin(ph)) * 0.04 * mv : Math.sin(time * 5.2 + p.id * 1.7) * 0.012;
+      // The split step: a small hop as the opponent strikes, landing with the feet wide and the knees bent, ready to push off either way
+      const hop = p.split > 0.16 ? Math.sin((0.34 - p.split) / 0.18 * Math.PI) * 0.13 : 0, landed = p.split > 0 && p.split <= 0.16 ? p.split / 0.16 : 0;
+      if (landed && p.id === 0) { // under the player's own feet a ring says the split step was made: the first push is quicker for a moment
+        c.save(); c.globalAlpha = 0.55 * landed; c.strokeStyle = '#fff'; c.lineWidth = 2; this._ground(c, p.x, p.y, 0.42 + 0.3 * (1 - landed)); c.stroke(); c.restore();
+      }
+      // Waiting to return a serve: low and wide on the balls of the feet, rocking from foot to foot, then still as the ball goes up
+      const recv = this.recv === p.id && an.kind === 'idle', sway = recv && !moving ? Math.sin(time * 3.8 + p.id * 2) * (this.tossing ? 0.25 : 1) : 0;
+      const bob = moving ? Math.abs(Math.sin(ph)) * 0.04 * mv : recv ? Math.abs(sway) * 0.02 : Math.sin(time * 5.2 + p.id * 1.7) * 0.012;
       // The legs: they bend as the racket goes back (more, the harder the shot is going to be), drive up through the ball,
       // and on a big forehand or a serve the feet leave the ground. Eased, so the body sinks and springs instead of snapping.
       const pw = an.pw || 0, atNet = Math.abs(p.y) < 6.5, live = this.live && an.kind === 'idle';
-      const want = an.kind === 'ready' ? (atNet ? 0.1 : 0.1 + 0.15 * (p.charge || 0)) : an.kind === 'trophy' ? 0.06 + 0.2 * (an.load || 0)
-        : an.kind === 'swing' ? (0.1 + 0.15 * pw + (an.cz != null && an.sub !== 'oh' ? clamp((0.8 - an.cz) * 0.45, 0, 0.2) : 0)) * Math.max(0, 1 - an.t / (an.cz != null && an.cz < 0.8 ? 0.5 : 0.26)) : moving ? 0.03 : live ? 0.09 : 0.05; // down to a low ball
+      // A jump for a ball above standing reach (2.55 m and up, to 3.5 m): the knees load, the feet leave the ground about 0.3 s
+      // before the ball is met and come down as long after it.
+      const oh = an.kind === 'swing' && an.sub === 'oh', jz = an.cz != null && (oh || an.kind === 'ready') ? clamp((an.cz - 2.55) / 0.95, 0, 1) : 0;
+      const tau = oh ? an.t * an.dur - 0.12 : an.kind === 'ready' ? -(an.eta === undefined ? 1 : an.eta) : 9, air = jz * 0.55 * Math.max(0, 1 - (tau / 0.3) * (tau / 0.3));
+      const want = landed ? 0.2 : an.kind === 'ready' ? (atNet ? 0.1 : 0.1 + 0.15 * (p.charge || 0)) + (jz && tau > -0.6 && !air ? 0.16 * jz : 0) : an.kind === 'trophy' ? 0.06 + 0.2 * (an.load || 0)
+        : an.kind === 'swing' ? (0.1 + 0.15 * pw + (an.cz != null && an.sub !== 'oh' ? clamp((0.8 - an.cz) * 0.45, 0, 0.2) : 0)) * Math.max(0, 1 - an.t / (an.cz != null && an.cz < 0.8 ? 0.5 : 0.26)) : moving ? 0.03 : live ? 0.09 : recv ? (this.tossing ? 0.21 : 0.16) : 0.05; // down to a low ball
       const legs = this.legs || (this.legs = [{ v: 0.05, t: time }, { v: 0.05, t: time }]), lg = legs[p.id] || legs[0];
       lg.v += (want - lg.v) * clamp((time - lg.t) * (want < lg.v ? 30 : 13), 0, 1); lg.t = time;
       const crouch = lg.v;
-      const oh = an.sub === 'oh', drive = an.kind === 'swing' ? (oh ? 0.2 : 0.11 * pw * pw) * Math.sin(Math.PI * clamp((an.t - (oh ? 0.1 : 0.14)) / (oh ? 0.34 : 0.36), 0, 1)) : 0; // on a serve the feet are off the ground at contact
+      const drive = (an.kind === 'swing' ? (oh ? 0.2 * (1 - jz) : 0.11 * pw * pw) * Math.sin(Math.PI * clamp((an.t - (oh ? 0.1 : 0.14)) / (oh ? 0.34 : 0.36), 0, 1)) : 0) + air; // on a serve the feet are off the ground at contact
 
       let pose;
       if (an.kind === 'swing') pose = kf(POSE[an.sub] || POSE.fh, an.t);
@@ -434,7 +456,7 @@
       else if (an.kind === 'rue') pose = STAND.rue;
       else { // carrying the racket on the run; set with both hands on it while the ball is in play
         const carry = moving ? PZ(0.26, -0.44 + Math.sin(ph) * 0.06, 24, 0, undefined, { rl: 0.62 }) : PZ(0.25, -0.6, -64, 0, undefined, { rl: 0.8 }); // running: racket out in front of the hand; standing: hanging by the side
-        pose = live ? blend(atNet ? STAND.net : STAND.wait, carry, mv / 0.6) : carry;
+        pose = live ? blend(atNet ? STAND.net : STAND.wait, carry, mv / 0.6) : recv ? blend(STAND.recv, carry, mv / 0.6) : carry;
       }
       const busy = an.kind === 'swing' || an.kind === 'ready';
       // A ball almost out of reach: a long last step towards it with the body thrown that way and low, and it takes a moment afterwards
@@ -452,8 +474,8 @@
       const half = Math.hypot(0.21 * cS, 0.115 * sS), halfH = Math.hypot(0.14 * cH, 0.105 * sH), jS = 0.21 * cS; // the outline at the shoulders and at the waist; where the shoulder joints sit
       const tlt = pose[6] - rd * hs * rch * 0.3, tl = Math.sin(tlt) * Math.max(jS, 0.1), tlE = Math.sin(tlt) * half * hs; // reaching, the shoulder on the ball's side dips
       const lean0 = dx * mv * 0.12 + (busy ? hs * (an.side || 1) * 0.03 : 0), droop = an.kind === 'rue' ? 0.07 : 0;
-      const hipY = 0.9 - crouch + bob + hop + drive - rch * 0.12, hipX = lean0 * 0.3 + (moving ? 0 : hs * pose[7]) + rd * rch * 0.2;
-      const shX = lean0 + hs * tw * 0.04 + hs * pose[10] + rd * rch * 0.44, shY = hipY + 0.55 - droop * 0.3 - Math.abs(pose[10]) * 0.08 - pose[14] * 0.13 - rch * 0.07;
+      const hipY = 0.9 - crouch + bob + hop + drive - rch * 0.12, hipX = lean0 * 0.3 + (moving ? 0 : hs * pose[7]) + rd * rch * 0.2 + sway * 0.05;
+      const shX = lean0 + hs * tw * 0.04 + hs * pose[10] + rd * rch * 0.44 + sway * 0.035, shY = hipY + 0.55 - droop * 0.3 - Math.abs(pose[10]) * 0.08 - pose[14] * 0.13 - rch * 0.07;
       const sRx = shX + hs * jS, sRy = shY - 0.04 + tl, sLx = shX - hs * jS, sLy = shY - 0.04 - tl;   // the hitting shoulder and the other one
       const hdX = shX + (shX - hipX) * 0.22 + hs * tw * 0.02, hdY = shY + 0.2 - droop - pose[14] * 0.05;
       const ang = hs > 0 ? pose[2] : Math.PI - pose[2], rl = clamp(pose[11], 0.3, 1.05);
@@ -507,14 +529,14 @@
       if (offFirst) offArm();
       if (hitFirst) hitArm();
 
-      const stW = (0.2 + crouch * 0.62 + (hop > 0 ? 0.06 : 0)) * pose[13];
+      const stW = (0.2 + crouch * 0.62 + (p.split > 0 ? 0.1 : 0)) * pose[13];
       for (let i = -1; i <= 1; i += 2) {
         const a = ph + (i > 0 ? 0 : Math.PI), sw = Math.sin(a), lift = Math.max(0, Math.cos(a));
         const lt = !moving && (i * hs > 0 ? pose[8] > 0 : pose[8] < 0) ? Math.abs(pose[8]) : 0; // the foot with no weight on it: it lifts, and steps
         const hX = hipX + i * 0.09 * (0.45 + 0.55 * cH);
         const out = i === rd ? rch : 0; // the foot on the ball's side goes out under the reach; the other is dragged after it
         const fx = moving && !rch ? hipX + i * 0.1 + dx * sw * 0.34 * mv : i * stW + hs * pose[9] * Math.min(1, lt * 1.6) + rd * rch * (out ? 0.5 : 0.12);
-        const fy = (moving && !rch ? lift * 0.2 * mv + Math.max(0, sw) * 0.1 * mv * Math.abs(dy) : lt * 0.11 + (back ? -1 : 1) * i * hs * pose[15] * 0.11 + (rch && !out ? rch * 0.05 : 0)) + hop + drive;
+        const fy = (moving && !rch ? lift * 0.2 * mv + Math.max(0, sw) * 0.1 * mv * Math.abs(dy) : lt * 0.11 + (back ? -1 : 1) * i * hs * pose[15] * 0.11 + (rch && !out ? rch * 0.05 : 0)) + hop + drive + air * (i * hs > 0 ? 0.1 : 0.42); // in the air the back leg kicks up
         const kx = (hX + fx) / 2 + dx * 0.1 * mv * (0.4 + lift) + i * (0.04 + crouch * 0.4), ky = (hipY + fy) / 2 + 0.03 + lift * 0.06 * mv + lt * 0.03; // bent knees splay out
         seg(hX, hipY, kx, ky, 0.14, look.skin); seg(kx, ky, fx, fy + 0.07, 0.1, look.skin);
         seg(hX, hipY, hX + (kx - hX) * 0.55, hipY + (ky - hipY) * 0.55, 0.18, look.shorts);
@@ -584,6 +606,7 @@
       const c = this.c, d = this.dpr, fx = this.fx, V = VENUES[this.venue], night = V.night;
       const b = m.ball, P0 = m.players[0], P1 = m.players[1];
       this.live = m.state === 'rally';
+      this.recv = (m.state === 'preServe' || m.state === 'toss') && !m.practice ? 1 - m.score.server : -1; this.tossing = m.state === 'toss';
       const kx = fx.shake ? Math.sin(fx.t * 90) * fx.shake : 0, ky = fx.shake ? Math.cos(fx.t * 70) * fx.shake * 0.6 : 0;
       c.setTransform(d, 0, 0, d, 0, 0);
       c.drawImage(this.bg, kx, ky, this.w, this.h);
@@ -663,10 +686,10 @@
       // word say what that height means: a volley, a smash, too high to reach, or low.
       const ar = o.assist && P0.human && b.mode === 'play' && b.live && b.lastHitter === 1 && !b.gone ? this._arrive(m, P0) : null;
       if (ar && ar.t > 0.1) {
-        // the engine's own limits: reach ends at 2.95 m, above 2 m it is an overhead, and a ball is taken out of the air only within 7 m of the net
-        const deep = ar.n === 0 && Math.abs(P0.y) >= 7, over = ar.z > 2.95, low = ar.z < 0.5;
-        const g0 = this.P(ar.x, ar.y, 0), g1 = this.P(ar.x, ar.y, ar.z), col = over ? '#ff7a59' : low || deep ? '#f0a92e' : BALL;
-        const word = over ? '머리 위' : deep ? '뒤에 떨어짐' : ar.z > 2 ? (Math.abs(P0.y) < 10 ? '스매시' : '높은 공') : low ? '낮은 공' : ar.n === 0 ? '발리' : '';
+        // the engine's own limits: reach ends at 2.95 m standing and 3.5 m with a jump, above 2 m it is an overhead, and a ball is taken out of the air only within 7 m of the net
+        const deep = ar.n === 0 && Math.abs(P0.y) >= 7, over = ar.z > 3.5, jump = !over && !deep && ar.z > 2.95, low = ar.z < 0.5;
+        const g0 = this.P(ar.x, ar.y, 0), g1 = this.P(ar.x, ar.y, ar.z), col = over ? '#ff7a59' : low || deep || jump ? '#f0a92e' : BALL;
+        const word = over ? '머리 위' : deep ? '뒤에 떨어짐' : jump ? '점프' : ar.z > 2 ? (Math.abs(P0.y) < 10 ? '스매시' : '높은 공') : low ? '낮은 공' : ar.n === 0 ? '발리' : '';
         c.globalAlpha = 0.9; c.strokeStyle = col; c.lineWidth = 2;
         this._ground(c, ar.x, ar.y, 0.2); c.stroke();
         c.setLineDash([5, 4]); c.beginPath(); c.moveTo(g0[0], g0[1]); c.lineTo(g1[0], g1[1]); c.stroke(); c.setLineDash([]);

@@ -32,9 +32,9 @@
   // srv: its serving pace as a share of a person's
   // No level is given more than the person has: a human stroke has err 1 and pace 1, runs at HUMAN.speed and never mishits at random.
   const LEVELS = {
-    rookie: { key: 'rookie', name: '루키', speed: 3.7, acc: 7, brk: 9, tim: 0.045, react: 0.42, hold: 0.45, rec: 0.55, err: 1.9, pace: 0.74, aim: 0.45, flub: 0.06, lean: 1.3, chg: [0, 0.45], serveQ: [0.3, 0.72], serveAim: 0.45, drop: 0.04, touch: 0.38, flat: 0.05, srv: 0.72, nerve: 0.35 },
-    pro: { key: 'pro', name: '프로', speed: 4.8, acc: 9, brk: 11.5, tim: 0.028, react: 0.29, hold: 0.32, rec: 0.75, err: 1.15, pace: 0.9, aim: 0.54, flub: 0.022, lean: 0.9, chg: [0.3, 0.85], serveQ: [0.55, 0.92], serveAim: 0.78, drop: 0.08, touch: 0.38, flat: 0.18, srv: 0.9, nerve: 0.2 },
-    champ: { key: 'champ', name: '챔피언', speed: 5.4, acc: 10, brk: 13, tim: 0.018, react: 0.22, hold: 0.22, rec: 0.9, err: 1.05, pace: 0.92, aim: 0.64, flub: 0.01, lean: 0.6, chg: [0.45, 1], serveQ: [0.72, 1.0], serveAim: 0.92, drop: 0.12, touch: 0.38, flat: 0.28, srv: 0.98, nerve: 0.08 },
+    rookie: { key: 'rookie', name: '루키', speed: 3.7, acc: 7, brk: 9, tim: 0.045, react: 0.42, hold: 0.45, rec: 0.55, err: 1.9, pace: 0.74, aim: 0.45, flub: 0.06, lean: 1.3, chg: [0, 0.45], serveQ: [0.3, 0.72], serveAim: 0.45, serr: 1.3, drop: 0.04, touch: 0.38, flat: 0.05, srv: 0.72, nerve: 0.35 },
+    pro: { key: 'pro', name: '프로', speed: 4.8, acc: 9, brk: 11.5, tim: 0.028, react: 0.29, hold: 0.32, rec: 0.75, err: 1.15, pace: 0.9, aim: 0.54, flub: 0.022, lean: 0.9, chg: [0.3, 0.85], serveQ: [0.55, 0.92], serveAim: 0.78, serr: 1.22, drop: 0.08, touch: 0.38, flat: 0.18, srv: 0.9, nerve: 0.2 },
+    champ: { key: 'champ', name: '챔피언', speed: 5.4, acc: 10, brk: 13, tim: 0.018, react: 0.22, hold: 0.22, rec: 0.9, err: 1.05, pace: 0.92, aim: 0.64, flub: 0.01, lean: 0.6, chg: [0.45, 1], serveQ: [0.72, 1.0], serveAim: 0.92, serr: 1.15, drop: 0.12, touch: 0.38, flat: 0.28, srv: 0.98, nerve: 0.08 },
   };
   // How an opponent likes to play. These are leanings, not abilities: attack (how readily it goes for the opening), net (how
   // often it follows a short ball in), sv (serve and volley), slice and flat (how much it uses them), bh (how often it rallies
@@ -77,7 +77,7 @@
     fh: { side: 0.78, front: 0.42, max: 1.5 },  // forehand, one arm
     bh: { side: 0.62, front: 0.48, max: 1.3 },  // backhand, two hands
     sl: { side: 0.72, front: 0.3, max: 1.5 },   // the one-handed slice on the backhand side reaches further
-    jam: 0.34, high: 2.95,
+    jam: 0.34, high: 2.95, jump: 3.5,          // overhead reach with the feet on the ground, and with a jump
     swing: 0.12,                                // seconds from the start of the forward swing to contact
     clean: 0.025, off: 0.11, miss: 0.15,        // timing in seconds: no fault inside clean, the full fault at off, no contact beyond miss
   };
@@ -386,7 +386,7 @@
         set: false, adj: 0, wing: 'fh', down: null, // set up for the ball: metres still to shuffle, and on which wing
         x: 0, y: id === 0 ? -12.3 : 12.3, vx: 0, vy: 0, run: 0, ready: null, queued: null, rooted: false, step: null, charge: 0, cool: 0, prevD: 1e9,
         seenT: -9, seenD: 1e9, // when the ball was last within reach, and how close it came
-        stag: 0, lead: 0,               // seconds a remote player's own screen runs ahead of the position held here
+        stag: 0, dash: 0, turn: false, lead: 0,               // seconds a remote player's own screen runs ahead of the position held here
         anim: { kind: 'idle', sub: 'fh', side: 1, t: 0, dur: 0.46 }, in: { x: 0, y: 0 },
         ai: { react: 0, hold: 0, lean: 0, plan: null, wait: 1, ix: 0, iy: 0, sq: 0.7, sax: 0, jit: 0 } };
     }
@@ -482,7 +482,7 @@
         : sk === 'slice' ? { v: 41 + 6 * q, top: 700, side: 2600, sx: 0.38 + w * 0.8, sd: 0.58 + w * 0.65, nf: 0.075 + w * 0.18, clear: 0.2, depth: 5.2 }
           : { v: 36 + 5 * q, top: 3400, side: -900, sx: 0.32 + w * 0.55, sd: 0.6 + w * 0.5, nf: 0.05 + w * 0.1, clear: 0.35, depth: 5.1 };
       this.boxSign = -serveX(s, this.score.deuceSide());
-      const half = COURT.halfW / 2 - 0.5, err = p.L ? 0.75 + p.L.err * 0.25 : 1;
+      const half = COURT.halfW / 2 - 0.5, err = p.L ? p.L.serr : 1; // the CPU's serve strays more than a person's best: no level serves better than the player can
       const tx = this.boxSign * COURT.halfW / 2 + clamp(ax, -1, 1) * half + gauss() * S.sx * err, depth = S.depth + gauss() * S.sd * err;
       const netFail = rnd() < S.nf * err;
       p.cool = 0.35;
@@ -717,12 +717,12 @@
     // low and high (below or above the strike zone).
     _contact(type, side, front, z, vf) {
       const B = BODY;
-      if (z > B.high) return null;
+      if (z > B.jump) return null;
       const oh = z > 2.0, wing = oh ? 'oh' : side >= 0 ? 'fh' : 'bh', g = wing === 'fh' ? B.fh : type === 'slice' ? B.sl : B.bh;
       const te = ((oh ? 0.3 : g.front) - front) / Math.max(4, vf), a = Math.abs(te); // seconds after (+) or before (-) the ideal moment
       if (a > B.miss) return null;
       const tim = clamp((a - B.clean) / (B.off - B.clean), 0, 1), early = te < 0 ? tim : 0, late = te > 0 ? tim : 0;
-      if (oh) { const d = Math.abs(side - 0.25); return d > 1.25 ? null : { wing, stretch: clamp((d - 0.5) / 0.75, 0, 1), jam: 0, early, late, low: 0, high: 0 }; }
+      if (oh) { const d = Math.abs(side - 0.25); return d > 1.25 ? null : { wing, stretch: clamp((d - 0.5) / 0.75, 0, 1), jam: 0, early, late, low: 0, high: 0, jump: clamp((z - 2.55) / (B.jump - 2.55), 0, 1) }; } // above about 2.5 m the feet leave the ground
       const s = Math.abs(side);
       if (s > g.max) return null;
       // between knee and chest is the strike zone: a ball down at the ankles has to be dug out, one up by the shoulder cannot be hit through
@@ -758,6 +758,37 @@
       return res;
     }
     // type: top | slice | lob. ax, ay in -1..1 pick the target (across the court, short to deep). q says how the ball was met.
+    // The last resort against a lob: running back with the ball already past and dropping, a flick between the legs with the back
+    // to the net. A person gets it by having a button pressed while chasing; the CPU tries it more or less often by its level.
+    // It is a low-percentage shot: slower than a normal stroke and twice as wild.
+    // Has the ball gone over this player's head, out of reach, or already gone by? Then the only way to it is to turn and run.
+    _lobbed(p) {
+      const b = this.ball, s = p.side, path = b.path;
+      if (b.mode !== 'play' || !b.live || b.lastHitter === p.id || b.bounces > 1) return false;
+      const f = (b.y - p.y) * -s;                       // how far the ball is on the net side of the body
+      if (b.bounces === 1) return f < 0.6;
+      if (f <= 0) return true;
+      if (!path || !b.land || (b.land.y - p.y) * -s > -1) return false;
+      const now = this.time - b.pathAt;
+      for (let i = Math.max(0, Math.floor(now * 60) - 1); i < path.length; i++) { const c = path[i]; if (c.t > now && (c.y - p.y) * -s <= 0) return c.n === 0 && c.z > BODY.high - 0.2; }
+      return false;
+    }
+    _tweenerChance(p) {
+      const b = this.ball, s = p.side;
+      if (!this._canHit(p) || b.bounces !== 1 || p.cool > 0) return false;
+      const f = (b.y - p.y) * -s; // how far the ball is on the net side of the body; negative: it has gone by
+      if (!(f < 0.2 && f > -1.1 && Math.abs(b.x - p.x) < 0.55 && b.z > 0.1 && b.z < 1 && p.vy * s > 1.8 && Math.abs(p.y) > 6)) return false;
+      if (p.human) return !!(p.queued || p.down || p.ready);
+      if (p.ai.twFor !== this.rallyHits) { p.ai.twFor = this.rallyHits; p.ai.tw = rnd() < (p.L.key === 'champ' ? 0.85 : p.L.key === 'pro' ? 0.5 : 0.15); }
+      return p.ai.tw;
+    }
+    _tweener(p, type) {
+      const want = type || (p.human ? p.queued || p.down || (p.ready && p.ready.type) : rnd() < 0.5 ? 'lob' : 'top');
+      const ax = p.human ? (p.aim ? -p.side * p.aim.x : 0) : (rnd() - 0.5) * 1.2;
+      p.ready = null; p.queued = null; p.set = false; p.charge = 0; p.anim.kind = 'idle'; p.anim.cx = 0; p.anim.cz = this.ball.z;
+      this._strike(p, want === 'lob' ? 'lob' : 'top', ax, 0.35, 0, 3, 0.72, false, { stretch: 0, early: 0, late: 0, jam: 0, high: 0, low: 0.5, wing: 'tw' }, 0);
+      p.cool = 0.4; p.stag = 0.3; p.dash = 0; p.turn = false; p.aim = null;
+    }
     _strike(p, type, ax, ay, charge, err, pace, flub, q, loose) {
       const b = this.ball, s = p.side, an = p.anim;
       const stretch = q.stretch, timing = Math.max(q.early, q.late);
@@ -782,9 +813,10 @@
         default: v = 31; top = 2700; clear = 0.5;                          // topspin: over the net with room to spare, then down
       }
       const low = (q.low || 0) * (type === 'slice' || type === 'lob' ? 0.35 : 1), high = q.high || 0; // a slice is made for the low ball
+      const jump = q.jump || 0;        // how far off the ground an overhead is met: the higher, the less there is behind it and the less sure it is
       let power = 1, full = false;
       if (kind !== 'lob') { // a stretched, cramped or late swing has less behind it, and so do a ball out of the strike zone, the two-handed backhand and a tired arm
-        power = (0.85 + 0.27 * charge) * (1 - 0.22 * stretch) * (1 - 0.3 * q.jam) * (1 - 0.2 * q.late) * (1 - 0.18 * high - 0.12 * low) * (q.wing === 'bh' ? 0.94 : 1) * (0.94 + 0.06 * p.en);
+        power = (0.85 + 0.27 * charge) * (1 - 0.22 * stretch) * (1 - 0.3 * q.jam) * (1 - 0.2 * q.late) * (1 - 0.18 * high - 0.12 * low) * (1 - 0.1 * jump * jump) * (q.wing === 'bh' ? 0.94 : 1) * (0.94 + 0.06 * p.en);
         if (charge >= 0.98 && !stretch && !q.jam && timing < 0.3 && high + low < 0.3 && (kind === 'top' || kind === 'flat' || kind === 'volley')) { power *= 1.05; full = true; }
       }
       const C = p.C, vol = kind === 'volley' || kind === 'smash', ce = C ? (vol ? C.verr : C.err) : 1; // the character's hand: harder or softer, steadier or wilder
@@ -794,7 +826,7 @@
       // rushed, tired, or when the ball arrives spinning hard; it shrinks with a set-up swing. loose is the same thing for a CPU
       // player whose feet are always right.
       const rush = clamp((Math.hypot(b.vx, b.vy) - 11) / 9, 0, 1); // a fast incoming ball is harder to control
-      const off = Math.max(stretch, 0.85 * q.jam, 0.9 * timing, 0.7 * high, 0.65 * low, loose || 0);
+      const off = Math.max(stretch, 0.85 * q.jam, 0.9 * timing, 0.7 * high, 0.65 * low, 0.75 * jump, loose || 0);
       const sig = Math.max(0.1, (0.2 + 0.85 * off * off + 0.22 * run + 0.3 * rush - 0.1 * charge + 0.12 * (1 - p.en) + 0.1 * Math.min(1, Math.abs(topspin(b)) / 4000)) * err * ce);
       tx += gauss() * sig * (kind === 'flat' ? 1.15 : 1); depth += gauss() * sig * 1.25 * wild;
       // met early the ball is pulled across the body, met late it is pushed out the other way
@@ -802,10 +834,12 @@
       const lift = kind === 'top' || kind === 'flat' ? 0.1 * low * low : 0; // a low ball hit hard finds the net
       let netFail = rnd() < ((0.006 + 0.012 * rush + 0.12 * stretch * stretch * stretch + 0.09 * q.late * q.late + 0.07 * q.jam * q.jam + lift) * (kind === 'flat' ? 1.6 : 1)) * err * ce;
       if (flub) { if (rnd() < 0.5) netFail = true; else depth += 2.4 + rnd() * 2; }
+      if (jump > 0.5 && rnd() < (jump - 0.5) * 0.6 * err * ce) { v *= 0.62; if (rnd() < 0.4) netFail = true; else depth += 2.2 + rnd() * 3; } // at full stretch in the air it comes off the frame now and then
       if (an.kind !== 'swing') { an.kind = 'swing'; an.sub = q.wing === 'oh' ? 'oh' : q.wing; an.wing = q.wing; an.t = BODY.swing / 0.5; an.dur = 0.5; }
       p.cool = 0.3; p.ready = null; p.charge = 0; p.set = false;
-      p.en = Math.max(0, p.en - (0.006 + 0.008 * charge) * (C ? C.tire : 1));
-      this._hit(p.id, kind, tx, -s * Math.max(1.2, depth), v, top, 0, { clear, netFail, power: full ? 1 : 0, wing: q.wing, tim: q.late - q.early, jam: q.jam, stretch });
+      if (jump > 0.3) p.stag = Math.max(p.stag, 0.12 + 0.2 * jump); // coming down again
+      p.en = Math.max(0, p.en - (0.006 + 0.008 * charge + 0.006 * jump) * (C ? C.tire : 1));
+      this._hit(p.id, kind, tx, -s * Math.max(1.2, depth), v, top, 0, { clear, netFail, power: full ? 1 : 0, wing: q.wing, tim: q.late - q.early, jam: q.jam, stretch, jump });
     }
     // Start the forward swing: contact comes lead seconds from now, wherever the ball is by then. o carries what a CPU player
     // decided as it swung; a person's aim is read off the stick at contact.
@@ -819,6 +853,9 @@
       const volley = type === 'top' && b.bounces === 0 && Math.abs(p.y) < 6.5;
       an.kind = 'swing'; an.dur = 0.5; an.t = (BODY.swing - lead) / an.dur; an.wing = wing; an.side = wing === 'bh' ? -1 : 1;
       an.sub = wing === 'oh' ? 'oh' : type === 'slice' ? (wing === 'fh' ? 'slf' : 'slb') : volley ? (wing === 'fh' ? 'vf' : 'vb') : wing;
+      // Still turned round and sprinting when a low ball comes within reach: there is no time to get round it, so it is played
+      // between the legs.
+      if (p.turn && p.vy * p.side > 2.5 && ec && ec.z < 1 && (ec.n >= 1 || ec.z < 0.35) && Math.abs(ec.side) < 0.8 && wing !== 'oh') { p.sw.tw = true; an.sub = 'tw'; an.cx = 0; }
       p.ready = null; p.wing = wing;
     }
     _swingStep(p) {
@@ -827,7 +864,9 @@
       p.sw = null;
       const b = this.ball, hu = p.human;
       if (this.state !== 'rally' || !this._canHit(p) || b.y * p.side <= 0.1 || (b.isServe && b.bounces < 1)) { this._miss(p); return; }
-      const r = this._rel(p, b.x, b.y), q = this._contact(w.type, r[0], r[1], b.z, b.vy * p.side);
+      const r = this._rel(p, b.x, b.y);
+      if (w.tw) { if (Math.abs(r[0]) < 1 && r[1] > -1.3 && r[1] < 0.6 && b.z < 1.4) { this._tweener(p, w.type); return; } p.anim.sub = p.wing; } // not past the body after all: an ordinary stroke
+      const q = this._contact(w.type, r[0], r[1], b.z, b.vy * p.side);
       if (!q) { this._miss(p); return; }
       const aim = p.aim || p.in; p.aim = null;
       this._strike(p, w.type, hu ? -p.side * aim.x : w.ax, hu ? aim.y : w.ay, w.charge, hu ? 1 : w.err, hu ? 1 : w.pace, !hu && !!w.flub, q, hu ? 0 : w.loose);
@@ -888,7 +927,7 @@
       r.t += dt;
       const e = this._eta(p, r.type);
       if (e) r.at = this.time + e.t;
-      if (e && e.t < 0.9 && e.z < BODY.high && (e.n >= 1 || (!b.isServe && Math.abs(p.y) < 7))) { // off the bounce, or a volley near the net
+      if (e && e.t < 0.9 && e.z < BODY.jump && (e.n >= 1 || (!b.isServe && Math.abs(p.y) < 7))) { // off the bounce, or a volley near the net
         const oh = e.z > 2.0, wing = oh || e.side > -0.2 ? 'fh' : 'bh', g = wing === 'fh' ? BODY.fh : r.type === 'slice' ? BODY.sl : BODY.bh;
         const need = e.side - (oh ? 0.25 : (wing === 'fh' ? 1 : -1) * g.side * 0.9);
         if (Math.abs(need) < 1.8) { p.set = true; p.adj = need; p.wing = wing; }
@@ -904,7 +943,7 @@
         if (an.kind !== 'ready' || p.set || Math.abs(sd) > 0.2) an.side = (p.set ? p.wing !== 'bh' : sd >= 0) ? 1 : -1;
         an.kind = 'ready'; an.wing = an.side > 0 ? 'fh' : 'bh'; an.rt = r.type;
       }
-      if (an.kind === 'ready') an.eta = e ? e.t : 1;
+      if (an.kind === 'ready') { an.eta = e ? e.t : 1; an.cz = e ? e.z : null; }
     }
 
     /* --- CPU --- */
@@ -955,12 +994,17 @@
       if (a.react > 0) { a.react -= dt; return; }
       if (!a.plan) { a.plan = this._plan(p); a.tj = gauss() * L.tim; if (!a.plan.volley && Math.abs(a.plan.y) > Math.abs(p.y) + 1.2) a.rush = false; } // driven back by a lob: the rush is over
       const pl = a.plan;
+      if (pl.late && p.turn && this._lobbed(p)) { // no getting round it in time: the bolder ones run on after it for a shot between the legs
+        const bl = this.ball;
+        if (a.twFor !== this.rallyHits) { a.twFor = this.rallyHits; a.tw = rnd() < (L.key === 'champ' ? 0.85 : L.key === 'pro' ? 0.5 : 0.15); }
+        if (a.tw) { this._goto(p, bl.bounces || !bl.land ? bl.x : bl.land.x, p.side * AREA.back, 1); return; }
+      }
       this._goto(p, pl.x, pl.y, 1);
       if (pl.leave || p.cool > 0) return;
       const e = this._eta(p, 'top'), an = p.anim;
       if (e && e.t < 0.7 && an.kind !== 'swing') { an.kind = 'ready'; an.side = e.side >= 0 ? 1 : -1; an.wing = an.side > 0 ? 'fh' : 'bh'; an.rt = 'top'; } // racket back in good time
-      if (an.kind === 'ready') an.eta = e ? e.t : 1;
-      if (e && e.z < BODY.high && (e.n >= 1 || pl.volley) && e.t <= BODY.swing - a.tj) this._aiSwing(p, e, a.tj);
+      if (an.kind === 'ready') { an.eta = e ? e.t : 1; an.cz = e ? e.z : null; }
+      if (e && e.z < (L.key === 'rookie' ? BODY.high : BODY.jump) && (e.n >= 1 || pl.volley) && e.t <= BODY.swing - a.tj) this._aiSwing(p, e, a.tj);
     }
     // Choose where to meet the ball along its trace, and on which wing: the spot that asks for the least running at a comfortable
     // height, or failing that the one it gets closest to in time. It stands beside the ball, not on it.
@@ -971,7 +1015,7 @@
       let best = null, bestScore = 1e9, late = null, lateBy = 1e9;
       for (const c of b.path) {
         const t = c.t - now;
-        if (t <= 0 || c.n >= 2 || c.y * s < 0.6 || c.z > 2.6 || c.z < 0.25) continue;
+        if (t <= 0 || c.n >= 2 || c.y * s < 0.6 || c.z > (c.n === 0 && fwd && p.L.key !== 'rookie' ? 3.3 : 2.6) || c.z < 0.25) continue; // up at the net the better players will jump for it
         if (c.n === 0 && !mayVolley) continue;
         if (Math.abs(c.x) > AREA.x + 0.8 || Math.abs(c.y) > AREA.back + 0.2) continue;
         for (let w = 0; w < 2; w++) { // forehand first; the backhand when that is the shorter way
@@ -983,6 +1027,7 @@
           } else if (-slack < lateBy) { lateBy = -slack; late = { x: tx, y: ty, volley: c.n === 0, wing: w ? 'bh' : 'fh' }; }
         }
       }
+      if (!best && late) late.late = true;
       return best || late || { x: p.x, y: p.y, leave: true };
     }
     // The shot is chosen as the swing starts, the way a player reads the point: defend when in trouble, go for it when the
@@ -1062,6 +1107,14 @@
         } else if (p.ready) mul = 0.92;
       } else { this._ai(p, dt); ix = p.ai.ix; iy = p.ai.iy; }
       this._swingStep(p);
+      { // Turned round and sprinting: for a ball that has gone over the head a player turns and runs flat out, quicker than any
+        // shuffle along the baseline. It builds over half a second of running straight back and is gone when they stop to hit.
+        const on = st === 'rally' && !p.sw && !(p.ready && p.set) && iy * p.side > 0.6 && this._lobbed(p);
+        p.dash = clamp(p.dash + (on ? dt / 0.5 : -dt / 0.3), 0, 1);
+        if (p.dash > 0.55) p.turn = true; else if (st !== 'rally' || p.vy * p.side < 2) p.turn = false; // turned until they pull up
+        if (p.dash > 0 && p.human) mul = Math.max(mul, 1) * (1 + 0.22 * p.dash);
+      }
+      if (st === 'rally' && !p.sw && this._tweenerChance(p)) this._tweener(p);
       if (p.stag > 0) { p.stag -= dt; mul *= 0.4; }
       stepMove(p, ix, iy, mul, dt);
       p.x += p.vx * dt; p.y += p.vy * dt;

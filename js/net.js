@@ -10,11 +10,11 @@
   'use strict';
   const TG = root.TG, SURFACES = TG.SURFACES, FORMATS = TG.FORMATS, HUMAN = TG.HUMAN, AREA = TG.AREA, TOSS = TG.TOSS, BODY = TG.BODY, G = TG.G;
   const stepBall = TG.stepBall, stepMove = TG.stepMove, mkBall = TG.mkBall, Score = TG.Score, clamp = TG.clamp;
-  const PROTO = 2;                 // both sides must speak the same version
+  const PROTO = 3;                 // both sides must speak the same version
   const PREFIX = 'grandrally-';    // keeps these IDs apart from other apps on a shared signalling server
   const LOBBY = PREFIX + 'lobby-0', LOBBY_MAX = 40; // the list of who is online is kept by whichever player holds this ID
   const STATES = ['idle', 'preServe', 'toss', 'rally', 'between', 'over'], KINDS = ['idle', 'ready', 'swing', 'trophy', 'cheer', 'rue'];
-  const SUBS = ['fh', 'bh', 'oh', 'slf', 'slb', 'vf', 'vb'], SHOTS = ['top', 'slice', 'lob', 'flat'], MODES = ['held', 'toss', 'play'];
+  const SUBS = ['fh', 'bh', 'oh', 'slf', 'slb', 'vf', 'vb', 'tw'], SHOTS = ['top', 'slice', 'lob', 'flat'], MODES = ['held', 'toss', 'play'];
   const REASONS = ['out', 'net', 'winner', 'ace', 'df', 'time'], HITS = ['', 'top', 'slice', 'lob', 'flat', 'smash', 'volley', 'serve'];
   const SERVES = ['', 'flat', 'slice', 'kick'], LINES = ['side', 'service', 'centre', 'base'];
   const SIM_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'wx', 'wy', 'wz', 'acc', 'bounces', 'rolling', 'gone', 'netCord', 'netHit'];
@@ -60,10 +60,10 @@
   // free: the stick moves this player directly just now, so their own screen may run ahead of the host
   function packPlayer(m, p) {
     const a = p.anim, r = p.ready, st = m.state, srv = m.score.server === p.id;
-    const led = (st === 'between' && m.walk && m.st >= 0.9) || st === 'over' || !!p.sw || p.stag > 0 || !!(r && p.set) || (srv && (st === 'preServe' || st === 'toss'));
+    const led = (st === 'between' && m.walk && m.st >= 0.9) || st === 'over' || !!p.sw || p.stag > 0 || p.dash > 0 || !!(r && p.set) || (srv && (st === 'preServe' || st === 'toss'));
     return [r3(p.x), r3(p.y), r2(p.vx), r2(p.vy), r2(p.run % 6.2832), idx(KINDS, a.kind), idx(SUBS, a.sub), a.side > 0 ? 1 : -1,
       r3(a.t), r2(a.dur), r ? 1 : p.queued ? 2 : 0, r2(p.charge), led ? 0 : 1, idx(SHOTS, r ? r.type : p.queued || 'top'),
-      r2(p.split), r2(a.pw || 0), r2(a.eta === undefined ? 1 : a.eta), idx(SHOTS, a.rt || 'top'), r2(a.cx || 0), a.cz == null ? -1 : r2(a.cz), p.hand > 0 ? 1 : -1, r2(p.en)];
+      r2(p.split), r2(a.pw || 0), r2(a.eta === undefined ? 1 : a.eta), idx(SHOTS, a.rt || 'top'), r2(a.cx || 0), a.cz == null ? -1 : r2(a.cz), p.hand > 0 ? 1 : -1, r2(p.en), p.turn ? 1 : 0];
   }
   function packBall(b) {
     const fl = (b.rolling ? 1 : 0) | (b.gone ? 2 : 0) | (b.live ? 4 : 0) | (b.isServe ? 8 : 0) | (b.netCord ? 16 : 0) | (b.netHit ? 32 : 0);
@@ -73,7 +73,7 @@
   const packEye = e => (e ? [r3(e.m), idx(LINES, e.line), r3(e.x), r3(e.y)] : 0);
   function packEvent(e) {
     switch (e.type) {
-      case 'hit': return ['h', e.pid, idx(HITS, e.kind), e.power ? 1 : 0, r2(e.x), r2(e.y), r2(e.z), r1(e.speed || 0), Math.round(e.rpm || 0), r2(e.tim || 0), r2(e.jam || 0), r2(e.stretch || 0)];
+      case 'hit': return ['h', e.pid, idx(HITS, e.kind), e.power ? 1 : 0, r2(e.x), r2(e.y), r2(e.z), r1(e.speed || 0), Math.round(e.rpm || 0), r2(e.tim || 0), r2(e.jam || 0), r2(e.stretch || 0), e.wing === 'tw' ? 1 : 0];
       case 'bounce': return e.silent ? null : ['b', r2(e.x), r2(e.y), r2(e.v), e.line ? 1 : 0];
       case 'net': return ['n', r2(e.x), e.cord ? 1 : 0];
       case 'wall': return ['w'];
@@ -94,7 +94,7 @@
   function unpackEvent(a) {
     switch (a[0]) {
       case 'h': return { type: 'hit', pid: other(a[1]), kind: HITS[a[2]] || 'top', power: a[3] ? 1 : 0, x: -num(a[4]), y: -num(a[5]), z: num(a[6]), speed: clamp(num(a[7]), 0, 90),
-        rpm: clamp(num(a[8]), -9000, 9000), wing: '', tim: clamp(num(a[9]), -1, 1), jam: clamp(num(a[10]), 0, 1), stretch: clamp(num(a[11]), 0, 1) };
+        rpm: clamp(num(a[8]), -9000, 9000), wing: a[12] ? 'tw' : '', tim: clamp(num(a[9]), -1, 1), jam: clamp(num(a[10]), 0, 1), stretch: clamp(num(a[11]), 0, 1) };
       case 'b': return { type: 'bounce', x: -num(a[1]), y: -num(a[2]), v: num(a[3]), line: !!a[4], silent: false };
       case 'n': return { type: 'net', x: -num(a[1]), cord: !!a[2] };
       case 'w': return { type: 'wall' };
@@ -178,7 +178,7 @@
         v.ready = a[10] === 1 ? { type, t: 0 } : null; v.queued = a[10] === 2 ? type : null; v.charge = clamp(num(a[11]), 0, 1);
         v.split = clamp(num(a[14]) - lat, 0, 1); an.pw = clamp(num(a[15]), 0, 1); an.eta = clamp(num(a[16], 1) - lat, 0, 9); an.rt = SHOTS[a[17]] || 'top';
         an.cx = clamp(-num(a[18]), -3, 3); an.cz = num(a[19], -1) < 0 ? null : clamp(num(a[19]), 0, 4);
-        v.hand = a[20] > 0 ? -1 : 1; v.lefty = v.hand !== (v.id === 0 ? 1 : -1); v.en = clamp(num(a[21], 1), 0, 1);
+        v.hand = a[20] > 0 ? -1 : 1; v.lefty = v.hand !== (v.id === 0 ? 1 : -1); v.en = clamp(num(a[21], 1), 0, 1); v.turn = a[22] === 1;
       }
       const fl = num(B[10]) | 0;
       b.x = clamp(-num(B[0]), -40, 40); b.y = clamp(-num(B[1]), -40, 40); b.z = clamp(num(B[2]), 0, 40);
