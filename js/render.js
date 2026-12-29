@@ -415,7 +415,9 @@
       c.lineWidth = Math.max(1.5, 0.05 * k); c.beginPath(); c.moveTo(s0[0], s0[1]); c.lineTo(s1[0], s1[1]); c.stroke();
     }
     _human(c, p, look, time) {
-      const q = this.P(p.x, p.y, 0), K = q[2], sx = q[0], sy = q[1], an = p.anim, T = this.turned || (this.turned = [false, false]); // drawn at true size
+      const q = this.P(p.x, p.y, 0), K = q[2], sx = q[0], sy = q[1], T = this.turned || (this.turned = [false, false]); // drawn at true size
+      // Turned and sprinting after a lob with a button already pressed: they are still running, not yet set for a stroke.
+      const an = p.turn && p.anim.kind === 'ready' ? Object.assign({}, p.anim, { kind: 'idle' }) : p.anim;
       // Turned round: sprinting away from the net after a ball that has gone over, and for the shot between the legs, the player
       // is seen from the other side (the near player's face, the far player's back).
       if (an.kind === 'swing') T[p.id] = an.sub === 'tw';
@@ -437,7 +439,7 @@
       const pw = an.pw || 0, atNet = Math.abs(p.y) < 6.5, live = this.live && an.kind === 'idle';
       // A jump for a ball above standing reach (2.55 m and up, to 3.5 m): the knees load, the feet leave the ground about 0.3 s
       // before the ball is met and come down as long after it.
-      const oh = an.kind === 'swing' && an.sub === 'oh', jz = an.cz != null && (oh || an.kind === 'ready') ? clamp((an.cz - 2.55) / 0.95, 0, 1) : 0;
+      const oh = an.kind === 'swing' && an.sub === 'oh', jz = an.cz != null && an.cz <= 3.55 && (oh || an.kind === 'ready') ? clamp((an.cz - 2.55) / 0.95, 0, 1) : 0; // only for a ball that can be reached
       const tau = oh ? an.t * an.dur - 0.12 : an.kind === 'ready' ? -(an.eta === undefined ? 1 : an.eta) : 9, air = jz * 0.55 * Math.max(0, 1 - (tau / 0.3) * (tau / 0.3));
       const want = landed ? 0.2 : an.kind === 'ready' ? (atNet ? 0.1 : 0.1 + 0.15 * (p.charge || 0)) + (jz && tau > -0.6 && !air ? 0.16 * jz : 0) : an.kind === 'trophy' ? 0.06 + 0.2 * (an.load || 0)
         : an.kind === 'swing' ? (0.1 + 0.15 * pw + (an.cz != null && an.sub !== 'oh' ? clamp((0.8 - an.cz) * 0.45, 0, 0.2) : 0)) * Math.max(0, 1 - an.t / (an.cz != null && an.cz < 0.8 ? 0.5 : 0.26)) : moving ? 0.03 : live ? 0.09 : recv ? (this.tossing ? 0.21 : 0.16) : 0.05; // down to a low ball
@@ -446,6 +448,8 @@
       const crouch = lg.v;
       const drive = (an.kind === 'swing' ? (oh ? 0.2 * (1 - jz) : 0.11 * pw * pw) * Math.sin(Math.PI * clamp((an.t - (oh ? 0.1 : 0.14)) / (oh ? 0.34 : 0.36), 0, 1)) : 0) + air; // on a serve the feet are off the ground at contact
 
+      // the stride as the arms see it: the racket arm goes forward as the foot on the other side does
+      const sA = -hs * Math.sin(ph), along = dx * hs, pump = moving ? ease((sp - 1.6) / 1.6) : 0;
       let pose;
       if (an.kind === 'swing') pose = kf(POSE[an.sub] || POSE.fh, an.t);
       else if (an.kind === 'ready') { // turned and waiting; the racket starts down as the ball arrives, into the first frame of the swing
@@ -454,9 +458,14 @@
       } else if (an.kind === 'trophy') pose = blend(STAND.toss, STAND.trophy, ease((an.load || 0) * 1.7));
       else if (an.kind === 'cheer') { pose = STAND.cheer.slice(); pose[5] += Math.sin(time * 16) * 0.05; }
       else if (an.kind === 'rue') pose = STAND.rue;
-      else { // carrying the racket on the run; set with both hands on it while the ball is in play
-        const carry = moving ? PZ(0.26, -0.44 + Math.sin(ph) * 0.06, 24, 0, undefined, { rl: 0.62 }) : PZ(0.25, -0.6, -64, 0, undefined, { rl: 0.8 }); // running: racket out in front of the hand; standing: hanging by the side
-        pose = live ? blend(atNet ? STAND.net : STAND.wait, carry, mv / 0.6) : recv ? blend(STAND.recv, carry, mv / 0.6) : carry;
+      else {
+        // On the run the arms are split and swing like a runner's, each with the opposite leg, the racket carried upright in the one
+        // hand and tipped the way they are going. Over a step or two both hands stay on it, as when waiting; between points it hangs
+        // by the side and swings a little with the walk.
+        const runP = PZ(0.26 + along * sA * 0.14, -0.42 + sA * 0.1, 64 - Math.max(0, along) * 24 - Math.max(0, -along) * 10 + sA * 12, along * 0.22 + sA * 0.08, undefined, { rl: 0.6 + 0.2 * Math.abs(dx), dz: 1 }); // the head of the racket stays below the shoulder and clear of the face
+        const hang = PZ(0.25 + (moving ? along * sA * 0.05 : 0), -0.6 + (moving ? Math.abs(sA) * 0.02 : 0), -64 + (moving ? sA * 9 : 0), 0, undefined, { rl: 0.8 });
+        const carry = blend(hang, runP, pump);
+        pose = live ? blend(atNet ? STAND.net : STAND.wait, runP, pump) : recv ? blend(STAND.recv, carry, mv / 0.6) : carry;
       }
       const busy = an.kind === 'swing' || an.kind === 'ready';
       // A ball almost out of reach: a long last step towards it with the body thrown that way and low, and it takes a moment afterwards
@@ -520,7 +529,7 @@
       // the other arm: on the racket (the handle for a two-handed stroke, the throat while waiting), where the stroke puts it, or swinging as the player runs
       const offArm = () => {
         if (pose[4] === null) arm(sLx, sLy, hx + Math.cos(ang) * pose[5] * rl, hy + Math.sin(ang) * pose[5] * rl, -hs);
-        else if (pose[4] === undefined) arm(sLx, sLy, sLx - hs * 0.1 - (moving ? dx * Math.sin(ph) * 0.14 : 0), shY - 0.44 + (moving ? Math.abs(Math.cos(ph)) * 0.08 : 0), -hs);
+        else if (pose[4] === undefined) arm(sLx, sLy, sLx - hs * 0.1 + dx * -sA * (0.05 + 0.11 * pump), shY - 0.44 + (0.1 - sA * 0.11) * pump + (moving ? Math.abs(sA) * 0.02 * (1 - pump) : 0), -hs); // free: it swings against the racket arm
         else arm(sLx, sLy, shX + hs * pose[4], shY + pose[5], -hs);
       };
       // What is on the far side of the body from the camera is drawn first. The near player is seen from behind, the far one from the front.
