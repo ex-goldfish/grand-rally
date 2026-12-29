@@ -407,6 +407,13 @@
     }
 
     /* --- point flow --- */
+    // Where a receiver waits: on the line that splits the server's two widest serves, the one out wide and the one down the
+    // middle. A server who stands out by the sideline to open up the angle finds the receiver has moved across too.
+    _recvSpot() {
+      const sp = this.players[this.score.server], s = sp.side, sign = -serveX(s, this.score.deuceSide());
+      const yT = -s * 5.6, yr = -s * 12.4, k = (yr - yT) / (yT - sp.y), wide = sign * (COURT.halfW - 0.5), tee = sign * 0.5;
+      return { x: clamp((wide + (wide - sp.x) * k + tee + (tee - sp.x) * k) / 2, -AREA.x, AREA.x), y: yr };
+    }
     _setupPoint() {
       const sc = this.score, srv = sc.server, deuce = sc.deuceSide(), s = this.players[srv].side, sx = serveX(s, deuce);
       this.pos = [null, null];
@@ -467,13 +474,17 @@
     }
     _serveHit(p, ax, q, type) {
       const b = this.ball, s = p.side, first = this.serveNum === 1, sk = type === 'flat' ? 'flat' : type === 'slice' ? 'slice' : 'kick';
-      const S = sk === 'flat' ? { v: 47 + 8 * q, top: 1000, side: 0, sig: 0.2 + (1 - q) * 1.3, net: 0.24, clear: 0.12, depth: 5.5 }
-        : sk === 'slice' ? { v: 41 + 6 * q, top: 700, side: 2600, sig: 0.16 + (1 - q) * 0.9, net: 0.13, clear: 0.2, depth: 5.2 }
-          : { v: 36 + 5 * q, top: 3400, side: -900, sig: 0.12 + (1 - q) * 0.6, net: 0.08, clear: 0.35, depth: 4.9 };
+      // How often a serve goes in is set after the men's tour: a first serve lands about six times in ten (the best servers
+      // 61-70 %), a second serve well over nine in ten, and of the faults most go into the net or long, few go wide. So even
+      // a perfectly timed flat serve misses about a third of the time, more when aimed at a line; spin buys safety with speed.
+      // sx, sd: how far the ball strays sideways and in depth (m, one standard deviation); nf: the chance it finds the net.
+      const w = 1 - q, S = sk === 'flat' ? { v: 47 + 8 * q, top: 1000, side: 0, sx: 0.45 + w * 1.0, sd: 0.82 + w * 0.8, nf: 0.17 + w * 0.25, clear: 0.12, depth: 5.5 }
+        : sk === 'slice' ? { v: 41 + 6 * q, top: 700, side: 2600, sx: 0.38 + w * 0.8, sd: 0.58 + w * 0.65, nf: 0.075 + w * 0.18, clear: 0.2, depth: 5.2 }
+          : { v: 36 + 5 * q, top: 3400, side: -900, sx: 0.32 + w * 0.55, sd: 0.6 + w * 0.5, nf: 0.05 + w * 0.1, clear: 0.35, depth: 5.1 };
       this.boxSign = -serveX(s, this.score.deuceSide());
-      const half = COURT.halfW / 2 - 0.5, err = p.L ? 0.75 + p.L.err * 0.25 : 1, sig = S.sig * err;
-      const tx = this.boxSign * COURT.halfW / 2 + clamp(ax, -1, 1) * half + gauss() * sig, depth = S.depth + gauss() * sig * 0.9;
-      const netFail = rnd() < S.net * (1 - q);
+      const half = COURT.halfW / 2 - 0.5, err = p.L ? 0.75 + p.L.err * 0.25 : 1;
+      const tx = this.boxSign * COURT.halfW / 2 + clamp(ax, -1, 1) * half + gauss() * S.sx * err, depth = S.depth + gauss() * S.sd * err;
+      const netFail = rnd() < S.nf * err;
       p.cool = 0.35;
       this.state = 'rally'; this.st = 0; this.rallyHits = 0;
       if (first) this.stats[p.id].first++;
@@ -928,7 +939,7 @@
       }
       if (st === 'preServe') {
         if (srv) { if (this.st > a.wait) this._startToss(p); }
-        else this._goto(p, this.pos[p.id].x, this.pos[p.id].y, 1);
+        else { const r = this._recvSpot(); this._goto(p, r.x, r.y, 1); } // and moves across as the server moves along the baseline
         return;
       }
       if (st === 'toss') { if (srv && this.st >= this.tossIdeal + a.jit) this._serveSwing(p, a.sax, a.sq, a.sk); return; }
