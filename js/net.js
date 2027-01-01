@@ -73,7 +73,7 @@
   const packEye = e => (e ? [r3(e.m), idx(LINES, e.line), r3(e.x), r3(e.y)] : 0);
   function packEvent(e) {
     switch (e.type) {
-      case 'hit': return ['h', e.pid, idx(HITS, e.kind), e.power ? 1 : 0, r2(e.x), r2(e.y), r2(e.z), r1(e.speed || 0), Math.round(e.rpm || 0), r2(e.tim || 0), r2(e.jam || 0), r2(e.stretch || 0), e.wing === 'tw' ? 1 : 0];
+      case 'hit': return ['h', e.pid, idx(HITS, e.kind), e.power ? 1 : 0, r2(e.x), r2(e.y), r2(e.z), r1(e.speed || 0), Math.round(e.rpm || 0), r2(e.tim || 0), r2(e.jam || 0), r2(e.stretch || 0), e.wing === 'tw' ? 1 : 0, r2(e.run || 0), r2(e.ret || 0)];
       case 'bounce': return e.silent ? null : ['b', r2(e.x), r2(e.y), r2(e.v), e.line ? 1 : 0];
       case 'net': return ['n', r2(e.x), e.cord ? 1 : 0];
       case 'wall': return ['w'];
@@ -94,7 +94,7 @@
   function unpackEvent(a) {
     switch (a[0]) {
       case 'h': return { type: 'hit', pid: other(a[1]), kind: HITS[a[2]] || 'top', power: a[3] ? 1 : 0, x: -num(a[4]), y: -num(a[5]), z: num(a[6]), speed: clamp(num(a[7]), 0, 90),
-        rpm: clamp(num(a[8]), -9000, 9000), wing: a[12] ? 'tw' : '', tim: clamp(num(a[9]), -1, 1), jam: clamp(num(a[10]), 0, 1), stretch: clamp(num(a[11]), 0, 1) };
+        rpm: clamp(num(a[8]), -9000, 9000), wing: a[12] ? 'tw' : '', run: clamp(num(a[13]), 0, 1), ret: clamp(num(a[14]), 0, 1), tim: clamp(num(a[9]), -1, 1), jam: clamp(num(a[10]), 0, 1), stretch: clamp(num(a[11]), 0, 1) };
       case 'b': return { type: 'bounce', x: -num(a[1]), y: -num(a[2]), v: num(a[3]), line: !!a[4], silent: false };
       case 'n': return { type: 'net', x: -num(a[1]), cord: !!a[2] };
       case 'w': return { type: 'wall' };

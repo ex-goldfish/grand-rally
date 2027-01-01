@@ -220,7 +220,7 @@
           buzz(e.power ? 24 : e.jam > 0.45 || e.stretch > 0.6 ? [8, 40, 8] : 10);
           if (m.assist === 'real' && e.kind !== 'serve') R.meter = { t: performance.now() / 1000, v: e.tim };
           // how the ball was met, when it was not met well
-          const how = e.kind === 'serve' ? '' : e.jam > 0.45 ? '몸에 막힘' : e.stretch > 0.6 ? '겨우 닿음' : e.tim > 0.4 ? '늦음' : e.tim < -0.4 ? '빠름' : '';
+          const how = e.kind === 'serve' ? '' : e.jam > 0.45 ? '몸에 막힘' : e.stretch > 0.6 ? '겨우 닿음' : e.ret > 0.5 ? '서브에 밀림' : e.run > 0.55 ? '뛰면서 침' : e.tim > 0.4 ? '늦음' : e.tim < -0.4 ? '빠름' : '';
           if (e.power && e.kind !== 'serve') fx.text(e.x, e.y, e.z + 0.9, '강타!', '#ffba54', 22, 0.8);
           else if (how) fx.text(e.x, e.y, e.z + 0.9, how, '#f4f1e6', 18, 0.8);
         }

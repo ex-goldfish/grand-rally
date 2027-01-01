@@ -32,9 +32,9 @@
   // srv: its serving pace as a share of a person's
   // No level is given more than the person has: a human stroke has err 1 and pace 1, runs at HUMAN.speed and never mishits at random.
   const LEVELS = {
-    rookie: { key: 'rookie', name: '루키', speed: 3.7, acc: 7, brk: 9, tim: 0.045, react: 0.42, hold: 0.45, rec: 0.55, err: 1.9, pace: 0.74, aim: 0.45, flub: 0.06, lean: 1.3, chg: [0, 0.45], serveQ: [0.3, 0.72], serveAim: 0.45, serr: 1.3, drop: 0.04, touch: 0.38, flat: 0.05, srv: 0.72, nerve: 0.35 },
-    pro: { key: 'pro', name: '프로', speed: 4.8, acc: 9, brk: 11.5, tim: 0.028, react: 0.29, hold: 0.32, rec: 0.75, err: 1.15, pace: 0.9, aim: 0.54, flub: 0.022, lean: 0.9, chg: [0.3, 0.85], serveQ: [0.55, 0.92], serveAim: 0.78, serr: 1.22, drop: 0.08, touch: 0.38, flat: 0.18, srv: 0.9, nerve: 0.2 },
-    champ: { key: 'champ', name: '챔피언', speed: 5.4, acc: 10, brk: 13, tim: 0.018, react: 0.22, hold: 0.22, rec: 0.9, err: 1.05, pace: 0.92, aim: 0.64, flub: 0.01, lean: 0.6, chg: [0.45, 1], serveQ: [0.72, 1.0], serveAim: 0.92, serr: 1.15, drop: 0.12, touch: 0.38, flat: 0.28, srv: 0.98, nerve: 0.08 },
+    rookie: { key: 'rookie', name: '루키', speed: 3.7, acc: 7, brk: 9, tim: 0.045, react: 0.42, hold: 0.45, rec: 0.55, err: 1.9, pace: 0.74, aim: 0.45, flub: 0.06, lean: 1.3, chg: [0, 0.45], serveQ: [0.3, 0.72], serveAim: 0.45, serr: 1.3, kill: 0.45, drop: 0.04, touch: 0.38, flat: 0.05, srv: 0.72, nerve: 0.35 },
+    pro: { key: 'pro', name: '프로', speed: 4.8, acc: 9, brk: 11.5, tim: 0.028, react: 0.29, hold: 0.32, rec: 0.75, err: 1.4, pace: 0.9, aim: 0.54, flub: 0.022, lean: 0.9, chg: [0.3, 0.85], serveQ: [0.55, 0.92], serveAim: 0.78, serr: 1.22, kill: 0.8, drop: 0.08, touch: 0.38, flat: 0.18, srv: 0.9, nerve: 0.2 },
+    champ: { key: 'champ', name: '챔피언', speed: 5.4, acc: 10, brk: 13, tim: 0.018, react: 0.22, hold: 0.22, rec: 0.9, err: 1.25, pace: 0.92, aim: 0.64, flub: 0.01, lean: 0.6, chg: [0.45, 1], serveQ: [0.72, 1.0], serveAim: 0.92, serr: 1.15, kill: 0.9, drop: 0.12, touch: 0.38, flat: 0.28, srv: 0.98, nerve: 0.08 },
   };
   // How an opponent likes to play. These are leanings, not abilities: attack (how readily it goes for the opening), net (how
   // often it follows a short ball in), sv (serve and volley), slice and flat (how much it uses them), bh (how often it rallies
@@ -320,6 +320,9 @@
     if (type === 'lob') return { x: ax * 2.8, depth: 10.0 + 0.9 * ay };
     return { x: ax * 3.3, depth: 9.3 + (ay > 0 ? 1.4 * ay : 3.1 * ay) };
   }
+  // How points end. Real matches are mostly short: about 7 in 10 points are over within four balls, because the serve is hard to put
+  // back and a player made to run or reach misses. These set how much each of those costs; tennis-test/rally3.js measures the result.
+  const TUNE = { retFrom: 135, retSpan: 60, retSig: 1.2, retNet: 0.25, retPow: 0.3, runSig: 0.9, runNet: 0.15, runPow: 0.15, rushSig: 0.2, kill: 1, agg: 0.5, heat: 8 };
   const mkStats = () => ({ points: 0, winners: 0, aces: 0, df: 0, errors: 0, unforced: 0, first: 0, firstIn: 0, maxServe: 0, bp: 0, bpWon: 0 });
   const SERVE_CLOCK = 25; // seconds the server has to put the ball in play
   // How close a call was: the gap in metres between the ball's mark and the line that decided it (positive: in by that much).
@@ -511,7 +514,7 @@
       if (opp.human && qd) { opp.ready = { type: qd, t: 0 }; opp.charge = 0; }
       opp.queued = me.queued = null; opp.seenD = me.seenD = 1e9; opp.seenT = me.seenT = -9;
       me.ai.plan = null; if (me.L) { me.ai.hold = me.L.hold; me.ai.lean = (rnd() * 2 - 1) * me.L.lean; }
-      this.emit({ type: 'hit', pid, kind, power: b.power, x: b.x, y: b.y, z: b.z, speed: Math.hypot(b.vx, b.vy, b.vz), rpm: Math.round(top), wing: o.wing || '', tim: o.tim || 0, jam: o.jam || 0, stretch: o.stretch || 0 });
+      this.emit({ type: 'hit', pid, kind, power: b.power, x: b.x, y: b.y, z: b.z, speed: Math.hypot(b.vx, b.vy, b.vz), rpm: Math.round(top), wing: o.wing || '', tim: o.tim || 0, jam: o.jam || 0, stretch: o.stretch || 0, run: o.run || 0, ret: o.ret || 0 });
     }
     _isIn(x, y) {
       const b = this.ball, s = this.players[b.lastHitter].side;
@@ -795,7 +798,10 @@
       if (stretch > 0.3) p.stag = 0.1 + 0.3 * stretch; // thrown off balance by the reach: a moment before the feet are back under the body
       // how hard this ball was to play: reaching, jammed, on the run, or simply coming fast (a serve always counts)
       p.press = Math.max(q.stretch || 0, q.jam || 0, clamp((Math.hypot(p.vx, p.vy) - 1.5) / 3.5, 0, 1), clamp((Math.hypot(b.vx, b.vy, b.vz) - 20) / 14, 0, 1), b.isServe ? 0.6 : 0);
-      const run = Math.min(1, Math.hypot(p.vx, p.vy) / p.speed);
+      const run = Math.min(1, Math.hypot(p.vx, p.vy) / p.speed), runX = q.wing === 'tw' ? 0 : run; // the shot between the legs is made on the run: its own odds already allow for that
+      // Returning serve: the faster the serve was struck, the less time there is and the harder it is to time. A big first serve is
+      // often not put back at all; a kicked second serve is close to an ordinary ball.
+      const ret = b.isServe ? clamp(((this.lastServe || 0) - TUNE.retFrom) / TUNE.retSpan, 0, 1) : 0;
       const fromNet = Math.abs(p.y);
       let kind = type;
       if (q.wing === 'oh' && type !== 'lob' && fromNet < 10) kind = 'smash';
@@ -816,7 +822,7 @@
       const jump = q.jump || 0;        // how far off the ground an overhead is met: the higher, the less there is behind it and the less sure it is
       let power = 1, full = false;
       if (kind !== 'lob') { // a stretched, cramped or late swing has less behind it, and so do a ball out of the strike zone, the two-handed backhand and a tired arm
-        power = (0.85 + 0.27 * charge) * (1 - 0.22 * stretch) * (1 - 0.3 * q.jam) * (1 - 0.2 * q.late) * (1 - 0.18 * high - 0.12 * low) * (1 - 0.1 * jump * jump) * (q.wing === 'bh' ? 0.94 : 1) * (0.94 + 0.06 * p.en);
+        power = (0.85 + 0.27 * charge) * (1 - 0.22 * stretch) * (1 - 0.3 * q.jam) * (1 - 0.2 * q.late) * (1 - 0.18 * high - 0.12 * low) * (1 - 0.1 * jump * jump) * (1 - TUNE.retPow * ret) * (1 - TUNE.runPow * runX) * (q.wing === 'bh' ? 0.94 : 1) * (0.94 + 0.06 * p.en);
         if (charge >= 0.98 && !stretch && !q.jam && timing < 0.3 && high + low < 0.3 && (kind === 'top' || kind === 'flat' || kind === 'volley')) { power *= 1.05; full = true; }
       }
       const C = p.C, vol = kind === 'volley' || kind === 'smash', ce = C ? (vol ? C.verr : C.err) : 1; // the character's hand: harder or softer, steadier or wilder
@@ -827,19 +833,19 @@
       // player whose feet are always right.
       const rush = clamp((Math.hypot(b.vx, b.vy) - 11) / 9, 0, 1); // a fast incoming ball is harder to control
       const off = Math.max(stretch, 0.85 * q.jam, 0.9 * timing, 0.7 * high, 0.65 * low, 0.75 * jump, loose || 0);
-      const sig = Math.max(0.1, (0.2 + 0.85 * off * off + 0.22 * run + 0.3 * rush - 0.1 * charge + 0.12 * (1 - p.en) + 0.1 * Math.min(1, Math.abs(topspin(b)) / 4000)) * err * ce);
+      const sig = Math.max(0.1, (0.2 + 0.85 * off * off + 0.22 * run + TUNE.runSig * runX * runX + (0.3 + TUNE.rushSig) * rush + TUNE.retSig * ret - 0.1 * charge + 0.12 * (1 - p.en) + 0.1 * Math.min(1, Math.abs(topspin(b)) / 4000)) * err * ce);
       tx += gauss() * sig * (kind === 'flat' ? 1.15 : 1); depth += gauss() * sig * 1.25 * wild;
       // met early the ball is pulled across the body, met late it is pushed out the other way
       tx += (q.wing === 'bh' ? 1 : -1) * (q.early - q.late) * 1.7 * p.hand;
       const lift = kind === 'top' || kind === 'flat' ? 0.1 * low * low : 0; // a low ball hit hard finds the net
-      let netFail = rnd() < ((0.006 + 0.012 * rush + 0.12 * stretch * stretch * stretch + 0.09 * q.late * q.late + 0.07 * q.jam * q.jam + lift) * (kind === 'flat' ? 1.6 : 1)) * err * ce;
+      let netFail = rnd() < ((0.006 + 0.012 * rush + TUNE.retNet * ret * ret + TUNE.runNet * runX * runX + 0.12 * stretch * stretch * stretch + 0.09 * q.late * q.late + 0.07 * q.jam * q.jam + lift) * (kind === 'flat' ? 1.6 : 1)) * err * ce;
       if (flub) { if (rnd() < 0.5) netFail = true; else depth += 2.4 + rnd() * 2; }
       if (jump > 0.5 && rnd() < (jump - 0.5) * 0.6 * err * ce) { v *= 0.62; if (rnd() < 0.4) netFail = true; else depth += 2.2 + rnd() * 3; } // at full stretch in the air it comes off the frame now and then
       if (an.kind !== 'swing') { an.kind = 'swing'; an.sub = q.wing === 'oh' ? 'oh' : q.wing; an.wing = q.wing; an.t = BODY.swing / 0.5; an.dur = 0.5; }
       p.cool = 0.3; p.ready = null; p.charge = 0; p.set = false;
       if (jump > 0.3) p.stag = Math.max(p.stag, 0.12 + 0.2 * jump); // coming down again
       p.en = Math.max(0, p.en - (0.006 + 0.008 * charge + 0.006 * jump) * (C ? C.tire : 1));
-      this._hit(p.id, kind, tx, -s * Math.max(1.2, depth), v, top, 0, { clear, netFail, power: full ? 1 : 0, wing: q.wing, tim: q.late - q.early, jam: q.jam, stretch, jump });
+      this._hit(p.id, kind, tx, -s * Math.max(1.2, depth), v, top, 0, { clear, netFail, power: full ? 1 : 0, wing: q.wing, tim: q.late - q.early, jam: q.jam, stretch, jump, run, ret });
     }
     // Start the forward swing: contact comes lead seconds from now, wherever the ball is by then. o carries what a CPU player
     // decided as it swung; a person's aim is read off the stick at contact.
@@ -1037,13 +1043,13 @@
       const L = p.L, S = p.S, a = p.ai, opp = this.players[1 - p.id];
       const oh = e.z > 2.0, wing = oh ? 'oh' : e.side >= 0 ? 'fh' : 'bh', g = wing === 'bh' ? BODY.bh : BODY.fh, sd = Math.abs(e.side);
       const stretch = oh || sd <= g.side ? 0 : clamp((sd - g.side) / (g.max - g.side), 0, 1); // as it looks from here
-      const oppNet = Math.abs(opp.y), mine = Math.abs(p.y), heat = Math.min(1, this.rallyHits / 16), set = clamp((a.still || 0) / 0.45, 0, 1);
+      const oppNet = Math.abs(opp.y), mine = Math.abs(p.y), heat = Math.min(1, this.rallyHits / TUNE.heat), set = clamp((a.still || 0) / 0.45, 0, 1);
       const open = Math.abs(opp.x) < 0.8 ? (rnd() < 0.5 ? -1 : 1) : -Math.sign(opp.x); // which side of their court is open
       const outPos = clamp((Math.abs(opp.x) - 1.2) / 2.2, 0, 1) + (Math.abs(opp.vx) > 2.5 && opp.vx * opp.x > 0 ? 0.3 : 0);
       const shortBall = clamp((11.6 - mine) / 2.5, 0, 1); // met well inside the baseline
       const trouble = Math.max(stretch, clamp((mine - 13.2) / 1.5, 0, 1), set < 0.3 ? 0.5 : 0, !oh && e.z > 1.5 ? 0.5 : 0, e.z < 0.45 ? 0.4 : 0);
       const easy = set * (1 - stretch) * clamp((e.z - 0.55) / 0.3, 0, 1) * clamp((1.5 - e.z) / 0.3, 0, 1); // a ball sitting up in the hitting zone with time to set the feet
-      const chance = clamp(Math.max(outPos, shortBall, 0.4 * easy) * (0.6 + 0.4 * set) - trouble, 0, 1);
+      const chance = clamp(Math.max(outPos, shortBall, (0.4 + TUNE.agg * L.kill) * easy) * (0.6 + 0.4 * set) - trouble, 0, 1); // the better the player, the less a comfortable ball is merely kept in play
       let type = 'top', ax, ay, mode;
       if (e.n === 0 && mine < 8.5 && !(oppNet < 5.5)) { // a volley or an overhead: put it away into the open court, or drop it short
         mode = 'volley';
@@ -1060,7 +1066,7 @@
       } else if (rnd() < chance * (0.55 + 0.6 * S.attack)) { // attack: into the open court, or behind them as they run
         mode = 'attack';
         const side = rnd() < 0.2 && Math.abs(opp.vx) > 2 ? (Math.sign(opp.x) || open) : open;
-        ax = side * Math.min(1.06, L.aim * (0.85 + 0.25 * rnd()) + 0.14 * heat); ay = 0.3 + rnd() * 0.6;
+        ax = side * Math.min(1.06, lerp(L.aim, 1, TUNE.kill * L.kill) * (0.85 + 0.25 * rnd()) + 0.14 * heat); ay = 0.3 + rnd() * 0.6; // going for it: nearer the line the better the player
         if (shortBall > 0.5 && oppNet > 12.4 && rnd() < L.drop * 2 * S.slice) { type = 'slice'; ay = -1; }
         else if (set > 0.7 && rnd() < L.flat * S.flat * 2) type = 'flat';
       } else { // rally: cross-court with margin, or at the backhand
@@ -1155,5 +1161,5 @@
     }
   }
 
-  Object.assign(TG, { CHARS, STAT_NAMES, charMul, G, COURT, AREA, SURFACES, LEVELS, STYLES, FORMATS, DRILLS, HUMAN, SERVE_CLOCK, LINE, lineCall, BODY, BALL, RPM, stepMove, mkBall, topspin, TOSS, netH, stepBall, launch, aimPoint, Score, Match, clamp, lerp });
+  Object.assign(TG, { TUNE, CHARS, STAT_NAMES, charMul, G, COURT, AREA, SURFACES, LEVELS, STYLES, FORMATS, DRILLS, HUMAN, SERVE_CLOCK, LINE, lineCall, BODY, BALL, RPM, stepMove, mkBall, topspin, TOSS, netH, stepBall, launch, aimPoint, Score, Match, clamp, lerp });
 })(typeof window !== 'undefined' ? window : globalThis);
