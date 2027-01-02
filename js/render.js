@@ -539,8 +539,9 @@
       if (hitFirst) hitArm();
 
       const stW = (0.2 + crouch * 0.62 + (p.split > 0 ? 0.1 : 0)) * pose[13];
+      const sl = an.kind === 'swing' ? 0 : ease(p.slide || 0); // on clay a hard stop is a slide: the front foot out ahead, flat, the other dragged behind
       for (let i = -1; i <= 1; i += 2) {
-        const a = ph + (i > 0 ? 0 : Math.PI), sw = Math.sin(a), lift = Math.max(0, Math.cos(a));
+        const a = ph + (i > 0 ? 0 : Math.PI), sw = Math.sin(a) * (1 - sl) + (i * dx > 0 ? 1.5 : -0.7) * sl, lift = Math.max(0, Math.cos(a)) * (1 - sl);
         const lt = !moving && (i * hs > 0 ? pose[8] > 0 : pose[8] < 0) ? Math.abs(pose[8]) : 0; // the foot with no weight on it: it lifts, and steps
         const hX = hipX + i * 0.09 * (0.45 + 0.55 * cH);
         const out = i === rd ? rch : 0; // the foot on the ball's side goes out under the reach; the other is dragged after it

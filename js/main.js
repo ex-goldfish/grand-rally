@@ -17,7 +17,7 @@
     format: { quick: '3게임. 세 게임을 먼저 따면 이깁니다. 3-3이면 타이브레이크.', set1: '1세트. 여섯 게임 한 세트, 6-6이면 타이브레이크.', set3: '3세트. 두 세트를 먼저 따면 이깁니다.' },
   };
   const TIPS = ['버튼을 누른 채 멈춰 서면 옆의 원이 차오릅니다. 가득 차면 강타!', '공은 몸 옆에서 맞힙니다. 몸으로 오는 공은 비켜설 시간이 필요합니다.', '상대가 치는 순간 멈춰 서 있으면 첫발이 빨라집니다.', '치는 순간 스틱을 기울인 쪽으로 공이 갑니다. 빈 곳을 노리세요.', '슬라이스를 누르며 스틱을 아래로 당기면 드롭샷이 됩니다.'];
-  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', drill: 'mix', shirt: 'white', shorts: 'navy', racket: 'lime', char: 'all' }; // assist easy: the swing is timed for you
+  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', voice: 'on', drill: 'mix', shirt: 'white', shorts: 'navy', racket: 'lime', char: 'all' }; // assist easy: the swing is timed for you
   const keys = Object.create(null), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
   const pad = { gp: null, down: {}, aim: false, seen: false }; // a game controller, when one is plugged in
   let mode = 'menu', match = null, demo = null, names = ['나', '루키']; // mode: menu | play | pause | over | lost
@@ -41,6 +41,7 @@
       if (j.side === 'left' || j.side === 'right') opts.side = j.side;
       if (j.size === 'big' || j.size === 'normal') opts.size = j.size;
       if (j.vib === 'on' || j.vib === 'off') opts.vib = j.vib;
+      if (j.voice === 'on' || j.voice === 'off') opts.voice = j.voice;
       if (TG.DRILLS[j.drill]) opts.drill = j.drill;
       if (typeof j.nick === 'string' && TG.idOk(j.nick)) opts.nick = TG.cleanId(j.nick);
       if (j.asked) opts.asked = 1;
@@ -72,6 +73,7 @@
     if (k === 'drill') el.drillNote.textContent = NOTES.drill[v];
     if (k === 'shirt' || k === 'shorts' || k === 'racket') applyKit();
     if (k === 'char') showChar(v);
+    if (k === 'voice') { AU.voiceOn = v !== 'off'; if (!AU.voiceOn) AU.hush(); }
     if (k === 'style') { const S = TG.STYLES[v]; el.styleNote.textContent = S ? S.plays + ' ' + S.soft : ''; el.styleNote.hidden = !S; }
     if (quiet) return;
     save(); if (NOTES[k] && k !== 'drill') el.optNote.textContent = NOTES[k][v]; AU.ui();
@@ -136,10 +138,36 @@
     try { const a = pad.gp && pad.gp.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', { duration: Array.isArray(ms) ? 120 : ms * 5, strongMagnitude: 0.5, weakMagnitude: 0.7 }); } catch (e) { /* no rumble */ }
   }
 
+  // The score as the umpire calls it, for the device's voice: the server's score first.
+  function spoken(m, e) {
+    const r = e.res, who = i => (i === 0 ? opts.nick || '플레이어' : names[1]), sc = m.score, s = sc.server, p = sc.pts, W = ['러브', '피프틴', '서티', '포티'];
+    if (r.match) return '게임 세트 매치, ' + who(e.winner);
+    if (r.set) return '게임 앤드 세트, ' + who(e.winner);
+    if (r.game) return '게임, ' + who(e.winner);
+    if (sc.tb) return p[s] + ' 대 ' + p[1 - s];
+    if (p[0] >= 3 && p[1] >= 3) return p[0] === p[1] ? '듀스' : '어드밴티지 ' + (((p[0] > p[1]) ? 0 : 1) === s ? '서버' : '리시버');
+    return W[p[s]] + ' ' + (p[0] === p[1] ? '올' : W[p[1 - s]]);
+  }
+  // Shoes on the court: a squeak when someone stops hard, and on clay the slide with its dust and the scuff it leaves.
+  const foot = [{ v: 0, cool: 0, slid: 0 }, { v: 0, cool: 0, slid: 0 }];
+  function footSounds(m, dt, quiet) {
+    for (let i = 0; i < 2; i++) {
+      const p = m.players[i], f = foot[i], v = Math.hypot(p.vx, p.vy), drop = f.v - v; f.cool -= dt;
+      if (m.surf.key === 'clay') {
+        const on = (p.slide || 0) > 0.5;
+        if (on && !f.slid) { if (!quiet) AU.squeak(Math.min(1, v / 4), 'clay'); R.fx.bounce(p.x, p.y, 3, 'clay', false); }
+        if (on && v > 0.8 && f.cool <= 0) { f.cool = 0.1; R.addMark(p.x + (Math.random() - 0.5) * 0.2, p.y + (Math.random() - 0.5) * 0.2); } // the scuff a slide leaves
+        f.slid = on;
+      } else if (drop > 0.2 && f.v > 3.2 && f.cool <= 0 && m.state === 'rally') { f.cool = 0.4; if (!quiet) AU.squeak(Math.min(1, drop / 0.45) * (i === 0 ? 1 : 0.6), m.surf.key); }
+      f.v = v;
+    }
+  }
   function serveReady(m, e) {
     board(); chip('');
     const s = e.stakes.level;
     if (!m.practice) el.tag.textContent = e.second ? '세컨드 서브' : s === 3 ? '매치 포인트' : s === 2 ? '세트 포인트' : s === 1 ? '브레이크 포인트' : e.tb ? '타이브레이크' : '';
+    const tight = !m.practice && (s > 0 || e.tb); el.tag.classList.toggle('hot', tight); // a big point: everybody's ball strays a little more
+    if (tight && !tips.nerve && m === match) { tips.nerve = 1; m.after(1.2, () => { if (match === m && mode === 'play') hint('큰 포인트에서는 양쪽 모두 공이 조금 더 흩어집니다. 평소보다 안전하게 치세요.', 5); }); }
     if (e.server === 0) {
       if (tips.serve < 2) hint(touch ? '아무 버튼으로 공을 띄우세요. 칠 때 누르는 버튼이 구질입니다: 플랫은 빠르게, 탑스핀은 안전하게.' : 'Space로 공을 띄우세요. 칠 때 J는 플랫, Space는 킥, K는 슬라이스 서브.', 7);
     } else if (m.practice) { /* the coach does not serve */ }
@@ -216,12 +244,13 @@
         if (quiet) break;
         if (e.wing === 'tw') banner('트위너!', e.pid === 0 ? '다리 사이로 받아쳤습니다' : names[1] + '의 다리 사이 샷', e.pid === 0 ? 'good' : '', 1.1);
         else if (e.kind === 'smash' && e.z > 2.95) banner('점프 스매시!', e.pid === 0 ? '뛰어올라 내리쳤습니다' : names[1] + '의 점프 스매시', e.pid === 0 ? 'good' : '', 1.1);
-        AU.hit(e.kind, e.power);
+        AU.hit(e.kind, e.power, e.speed, e.shank);
+        if (e.kind === 'serve') AU.crowd(0.25); else if (m.rallyHits >= 4) AU.crowd(Math.min(1, 0.3 + m.rallyHits * 0.06)); // the stands rise with a rally
         if (e.pid === 0) {
           buzz(e.power ? 24 : e.jam > 0.45 || e.stretch > 0.6 ? [8, 40, 8] : 10);
           if (m.assist === 'real' && e.kind !== 'serve') R.meter = { t: performance.now() / 1000, v: e.tim };
           // how the ball was met, when it was not met well
-          const how = e.kind === 'serve' ? '' : e.jam > 0.45 ? '몸에 막힘' : e.stretch > 0.6 ? '겨우 닿음' : e.ret > 0.5 ? '서브에 밀림' : e.run > 0.55 ? '뛰면서 침' : e.tim > 0.4 ? '늦음' : e.tim < -0.4 ? '빠름' : '';
+          const how = e.kind === 'serve' ? '' : e.shank ? '빗맞음' : e.jam > 0.45 ? '몸에 막힘' : e.stretch > 0.6 ? '겨우 닿음' : e.ret > 0.5 ? '서브에 밀림' : e.run > 0.55 ? '뛰면서 침' : e.tim > 0.4 ? '늦음' : e.tim < -0.4 ? '빠름' : '';
           if (e.power && e.kind !== 'serve') fx.text(e.x, e.y, e.z + 0.9, '강타!', '#ffba54', 22, 0.8);
           else if (how) fx.text(e.x, e.y, e.z + 0.9, how, '#f4f1e6', 18, 0.8);
         }
@@ -234,12 +263,13 @@
         if (m.surf.key === 'clay' && e.v > 2) R.addMark(e.x, e.y);
         if (!quiet) AU.bounce(e.v, m.surf.key);
         break;
-      case 'net': fx.netHit(e.x, e.cord ? 0.5 : 1); if (!quiet) AU.net(e.cord); break;
+      case 'net': fx.netHit(e.x, e.cord ? 0.5 : 1); if (!quiet) { AU.net(e.cord); if (e.cord && m.state === 'rally') AU.gasp(0.7); } break;
       case 'wall': if (!quiet) AU.wall(); break;
       case 'whiff': if (!quiet) AU.swoosh(); break;
       case 'toss':
         hideScout(false);
         if (quiet) break;
+        AU.crowd(0); AU.hush(); // quiet, please
         AU.toss();
         if (e.pid === 0 && tips.serve < 2) hint(touch ? '고리가 공에 닿는 순간 다시 누르세요.' : '고리가 공에 닿는 순간 다시 Space.', 3);
         break;
@@ -268,7 +298,11 @@
         if (e.change) m.after(2.75, () => showChange(r.set, m));
         AU.call(e.reason); hint('');
         const big = e.reason === 'ace' || e.reason === 'winner' || e.rally >= 8;
-        m.after(0.2, () => AU.applause(mine ? (big ? 1 : 0.6) : 0.3));
+        // the stands: louder for a winner, a long rally and a big point, and a gasp first when it was a matter of millimetres
+        const lv = Math.min(1, (mine ? 0.45 : 0.25) + (big ? 0.2 : 0) + Math.min(0.25, e.rally * 0.02) + (r.match ? 0.4 : r.set ? 0.25 : r.game ? 0.1 : 0));
+        if (e.eye && Math.abs(e.eye.m) < 0.06) AU.gasp(0.9);
+        m.after(0.2, () => { AU.applause(lv); if (lv > 0.7) AU.roar(lv); AU.crowd(0.4 + 0.4 * lv); });
+        m.after(2.4, () => AU.crowd(0.35));
         if (r.match && !online) slow = 1.3; // slow motion would pull the two screens apart
         m.after(1.05, () => {
           board();
@@ -277,6 +311,7 @@
           else if (r.set) { banner('세트', w, tone, 1.6, true); AU.jingle('set'); }
           else if (r.game) { banner('게임', w, tone, 1.5); AU.jingle('game'); }
           else { const c = m.score.callText(names); banner(c.main, c.sub, '', 1.05); }
+          if (!m.practice) AU.say(spoken(m, e));
         });
         break;
       }
@@ -372,7 +407,7 @@
     begin(info.name);
   }
   function showPause() {
-    mode = 'pause'; el.pause.hidden = false; AU.ambient(false);
+    mode = 'pause'; el.pause.hidden = false; AU.ambient(false); AU.hush();
     for (const k in keys) keys[k] = false;
     el.btnRestart.hidden = !!online;
     el.pauseNote.textContent = online ? '상대 화면도 함께 멈춥니다. 둘 중 누구든 다시 시작할 수 있습니다.' : '';
@@ -756,7 +791,7 @@
       if (cur === demo && demo.state === 'over') newDemo();
     }
     netOut();
-    if (match && mode === 'play') { stamina(); serveClock(match); }
+    if (match && mode === 'play') { stamina(); serveClock(match); footSounds(match, dt, false); }
     R.draw(cur, now / 1000, { assist: cur === match && mode !== 'over' && mode !== 'lost' });
   }
 
@@ -768,7 +803,7 @@
     el.optNote.textContent = NOTES.level[opts.level];
     if (data && typeof data.nick === 'string' && TG.idOk(data.nick)) opts.nick = TG.cleanId(data.nick);
     el.nick.value = opts.nick;
-    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'drill', 'shirt', 'shorts', 'racket', 'char']) setOpt(k, opts[k], true);
+    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'voice', 'drill', 'shirt', 'shorts', 'racket', 'char']) setOpt(k, opts[k], true);
     R.fx.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     R.venue = opts.surface;
     syncSound(); layout(); newDemo();
@@ -796,5 +831,5 @@
   }
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
   // test hook: lets a script read the state and drive the game
-  window.__grandRally = { get match() { return match; }, get demo() { return demo; }, get mode() { return mode; }, get online() { return online; }, R, NET, press, showEye };
+  window.__grandRally = { get match() { return match; }, get demo() { return demo; }, get mode() { return mode; }, get online() { return online; }, R, NET, press, showEye, AU, on };
 })();

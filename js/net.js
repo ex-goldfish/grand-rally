@@ -63,7 +63,7 @@
     const led = (st === 'between' && m.walk && m.st >= 0.9) || st === 'over' || !!p.sw || p.stag > 0 || p.dash > 0 || !!(r && p.set) || (srv && (st === 'preServe' || st === 'toss'));
     return [r3(p.x), r3(p.y), r2(p.vx), r2(p.vy), r2(p.run % 6.2832), idx(KINDS, a.kind), idx(SUBS, a.sub), a.side > 0 ? 1 : -1,
       r3(a.t), r2(a.dur), r ? 1 : p.queued ? 2 : 0, r2(p.charge), led ? 0 : 1, idx(SHOTS, r ? r.type : p.queued || 'top'),
-      r2(p.split), r2(a.pw || 0), r2(a.eta === undefined ? 1 : a.eta), idx(SHOTS, a.rt || 'top'), r2(a.cx || 0), a.cz == null ? -1 : r2(a.cz), p.hand > 0 ? 1 : -1, r2(p.en), p.turn ? 1 : 0];
+      r2(p.split), r2(a.pw || 0), r2(a.eta === undefined ? 1 : a.eta), idx(SHOTS, a.rt || 'top'), r2(a.cx || 0), a.cz == null ? -1 : r2(a.cz), p.hand > 0 ? 1 : -1, r2(p.en), p.turn ? 1 : 0, r2(p.slide || 0)];
   }
   function packBall(b) {
     const fl = (b.rolling ? 1 : 0) | (b.gone ? 2 : 0) | (b.live ? 4 : 0) | (b.isServe ? 8 : 0) | (b.netCord ? 16 : 0) | (b.netHit ? 32 : 0);
@@ -73,7 +73,7 @@
   const packEye = e => (e ? [r3(e.m), idx(LINES, e.line), r3(e.x), r3(e.y)] : 0);
   function packEvent(e) {
     switch (e.type) {
-      case 'hit': return ['h', e.pid, idx(HITS, e.kind), e.power ? 1 : 0, r2(e.x), r2(e.y), r2(e.z), r1(e.speed || 0), Math.round(e.rpm || 0), r2(e.tim || 0), r2(e.jam || 0), r2(e.stretch || 0), e.wing === 'tw' ? 1 : 0, r2(e.run || 0), r2(e.ret || 0)];
+      case 'hit': return ['h', e.pid, idx(HITS, e.kind), e.power ? 1 : 0, r2(e.x), r2(e.y), r2(e.z), r1(e.speed || 0), Math.round(e.rpm || 0), r2(e.tim || 0), r2(e.jam || 0), r2(e.stretch || 0), e.wing === 'tw' ? 1 : 0, r2(e.run || 0), r2(e.ret || 0), e.shank ? 1 : 0];
       case 'bounce': return e.silent ? null : ['b', r2(e.x), r2(e.y), r2(e.v), e.line ? 1 : 0];
       case 'net': return ['n', r2(e.x), e.cord ? 1 : 0];
       case 'wall': return ['w'];
@@ -94,7 +94,7 @@
   function unpackEvent(a) {
     switch (a[0]) {
       case 'h': return { type: 'hit', pid: other(a[1]), kind: HITS[a[2]] || 'top', power: a[3] ? 1 : 0, x: -num(a[4]), y: -num(a[5]), z: num(a[6]), speed: clamp(num(a[7]), 0, 90),
-        rpm: clamp(num(a[8]), -9000, 9000), wing: a[12] ? 'tw' : '', run: clamp(num(a[13]), 0, 1), ret: clamp(num(a[14]), 0, 1), tim: clamp(num(a[9]), -1, 1), jam: clamp(num(a[10]), 0, 1), stretch: clamp(num(a[11]), 0, 1) };
+        rpm: clamp(num(a[8]), -9000, 9000), wing: a[12] ? 'tw' : '', run: clamp(num(a[13]), 0, 1), ret: clamp(num(a[14]), 0, 1), shank: a[15] ? 1 : 0, tim: clamp(num(a[9]), -1, 1), jam: clamp(num(a[10]), 0, 1), stretch: clamp(num(a[11]), 0, 1) };
       case 'b': return { type: 'bounce', x: -num(a[1]), y: -num(a[2]), v: num(a[3]), line: !!a[4], silent: false };
       case 'n': return { type: 'net', x: -num(a[1]), cord: !!a[2] };
       case 'w': return { type: 'wall' };
@@ -135,7 +135,7 @@
       this.time = 0; this.st = 0; this.state = 'idle'; this.serveNum = 1; this.rallyHits = 0; this.tossIdeal = TOSS.ideal - BODY.swing;
       this.phase = 0; this.paused = 0; this.again = 0;
       this.players = [view(0), view(1)];
-      const cm = TG.charMul(o.char), me = this.players[0]; me.speed *= cm.speed; me.acc *= cm.speed; me.brk *= cm.speed; // my own legs, for moving at once on this screen
+      const cm = TG.charMul(o.char), me = this.players[0]; me.speed *= cm.speed; me.acc *= cm.speed; me.brk *= cm.speed * (this.surf.grip || 1); // my own legs, for moving at once on this screen
       this.ball = mkBall();   // as drawn
       this._b = mkBall();     // as simulated from the last snapshot
       this._err = [0, 0, 0]; this._oerr = [0, 0];
@@ -178,7 +178,7 @@
         v.ready = a[10] === 1 ? { type, t: 0 } : null; v.queued = a[10] === 2 ? type : null; v.charge = clamp(num(a[11]), 0, 1);
         v.split = clamp(num(a[14]) - lat, 0, 1); an.pw = clamp(num(a[15]), 0, 1); an.eta = clamp(num(a[16], 1) - lat, 0, 9); an.rt = SHOTS[a[17]] || 'top';
         an.cx = clamp(-num(a[18]), -3, 3); an.cz = num(a[19], -1) < 0 ? null : clamp(num(a[19]), 0, 4);
-        v.hand = a[20] > 0 ? -1 : 1; v.lefty = v.hand !== (v.id === 0 ? 1 : -1); v.en = clamp(num(a[21], 1), 0, 1); v.turn = a[22] === 1;
+        v.hand = a[20] > 0 ? -1 : 1; v.lefty = v.hand !== (v.id === 0 ? 1 : -1); v.en = clamp(num(a[21], 1), 0, 1); v.turn = a[22] === 1; v.slide = clamp(num(a[23], 0), 0, 1);
       }
       const fl = num(B[10]) | 0;
       b.x = clamp(-num(B[0]), -40, 40); b.y = clamp(-num(B[1]), -40, 40); b.z = clamp(num(B[2]), 0, 40);

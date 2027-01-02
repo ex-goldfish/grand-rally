@@ -22,8 +22,8 @@
   // e: how much of its downward speed the ball comes back up with, mu: sliding friction between ball and court (measured values)
   const SURFACES = {
     hard: { key: 'hard', name: '하드', e: 0.75, mu: 0.65, pace: 1 },
-    clay: { key: 'clay', name: '클레이', e: 0.85, mu: 0.85, pace: 1 },
-    grass: { key: 'grass', name: '잔디', e: 0.68, mu: 0.55, pace: 1 },
+    clay: { key: 'clay', name: '클레이', e: 0.85, mu: 0.85, pace: 1, grip: 0.7 },   // grip: how well a shoe stops (1 on a hard court)
+    grass: { key: 'grass', name: '잔디', e: 0.68, mu: 0.55, pace: 1, grip: 0.9 },
   };
   // speed/acc/brk in m/s and m/s², tim: spread of its swing timing in seconds, react: delay before reading a shot, hold: pause after its own shot,
   // rec: share of top speed used to recover, lean: how far it guesses to one side while waiting,
@@ -87,7 +87,7 @@
   function charMul(key) { // what the abilities do: multipliers on serve speed, stroke pace, running, scatter, volleys and tiring
     const s = (CHARS[key] || CHARS.all).st, at = (n, a) => a[Math.max(1, Math.min(5, n | 0)) - 1];
     return { key: CHARS[key] ? key : 'all', serve: at(s.serve, [0.93, 0.965, 1, 1.035, 1.07]), pace: at(s.power, [0.93, 0.965, 1, 1.03, 1.06]), speed: at(s.speed, [0.92, 0.96, 1, 1.04, 1.08]),
-      err: at(s.steady, [1.3, 1.15, 1, 0.88, 0.78]), vpace: at(s.net, [0.94, 0.97, 1, 1.03, 1.06]), verr: at(s.net, [1.35, 1.15, 1, 0.88, 0.78]), tire: at(s.stamina, [1.4, 1.2, 1, 0.85, 0.72]) };
+      err: at(s.steady, [1.3, 1.15, 1, 0.88, 0.78]), vpace: at(s.net, [0.94, 0.97, 1, 1.03, 1.06]), verr: at(s.net, [1.35, 1.15, 1, 0.88, 0.78]), tire: at(s.stamina, [1.4, 1.2, 1, 0.85, 0.72]), nerve: at(s.steady, [1.5, 1.25, 1, 0.8, 0.6]) }; // nerve: how much a big point costs
   }
   // Where a stroke meets the ball, in metres from the body: side (out towards that wing) and front (towards the net) of the ideal
   // contact, and max, the furthest the racket can be stretched. Closer than jam and the swing is cramped.
@@ -340,7 +340,7 @@
   }
   // How points end. Real matches are mostly short: about 7 in 10 points are over within four balls, because the serve is hard to put
   // back and a player made to run or reach misses. These set how much each of those costs; tennis-test/rally3.js measures the result.
-  const TUNE = { retFrom: 135, retSpan: 60, retSig: 1.2, retNet: 0.25, retPow: 0.3, runSig: 0.9, runNet: 0.15, runPow: 0.15, rushSig: 0.2, kill: 1, agg: 0.5, heat: 8 };
+  const TUNE = { retFrom: 135, retSpan: 60, retSig: 1.2, retNet: 0.25, retPow: 0.3, runSig: 0.9, runNet: 0.15, runPow: 0.15, rushSig: 0.2, kill: 1, agg: 0.5, heat: 8, nerve: 0.15, shank: 0.6 }; // shank: how often a badly met ball that is going out anyway comes off the frame // nerve: a person's extra scatter on a match point (a third of it on a break point)
   const mkStats = () => ({ points: 0, winners: 0, aces: 0, df: 0, errors: 0, unforced: 0, first: 0, firstIn: 0, maxServe: 0, bp: 0, bpWon: 0 });
   const SERVE_CLOCK = 25; // seconds the server has to put the ball in play
   // How close a call was: the gap in metres between the ball's mark and the line that decided it (positive: in by that much).
@@ -399,7 +399,7 @@
       const C = human ? charMul(id === 0 ? this.char : this.char1) : null; // a person plays a character; the CPU has its level and style
       // hand: which way the racket side lies along x (a right-hander at the near end has it at +x)
       return { id, side: id === 0 ? -1 : 1, hand: (id === 0 ? 1 : -1) * (lefty ? -1 : 1), lefty, human, L, S,
-        speed: human ? HUMAN.speed * C.speed : L.speed * (S.speed || 1), acc: human ? HUMAN.acc * C.speed : L.acc, brk: human ? HUMAN.brk * C.speed : L.brk, reach: BODY.fh.max, C,
+        speed: human ? HUMAN.speed * C.speed : L.speed * (S.speed || 1), acc: human ? HUMAN.acc * C.speed : L.acc, brk: (human ? HUMAN.brk * C.speed : L.brk) * (this.surf.grip || 1), reach: BODY.fh.max, C, slide: 0,
         auto: !human || this.versus || this.assist !== 'real', // the swing goes off by itself at the right moment
         en: 1, enMax: 1,   // energy: sprinting spends it, and tired legs and arms are slower and wilder
         split: 0,          // seconds left of the quick first push after a split step
@@ -454,7 +454,7 @@
       }
       Object.assign(this.ball, mkBall()); this.ball.holder = srv;
       this.players[srv].ai.wait = 0.9 + rnd() * 0.7;
-      const stakes = this.score.stakes(); this.stake = stakes.level;
+      const stakes = this.score.stakes(); this.stake = Math.max(stakes.level, this.score.tb ? 1 : 0); // a tie-break is tight all through
       if (this.bpFor === -1 && !this.practice) { // a break point is counted once, however many serves it takes
         const rcv = 1 - srv; this.bpFor = !this.score.tb && this.score.clone().point(rcv).game ? rcv : -2;
         if (this.bpFor >= 0) this.stats[rcv].bp++;
@@ -509,7 +509,7 @@
         : sk === 'slice' ? { v: 41 + 6 * q, top: 700, side: 2600, sx: 0.38 + w * 0.8, sd: 0.58 + w * 0.65, nf: 0.075 + w * 0.18, clear: 0.2, depth: 5.2 }
           : { v: 36 + 5 * q, top: 3400, side: -900, sx: 0.32 + w * 0.55, sd: 0.6 + w * 0.5, nf: 0.05 + w * 0.1, clear: 0.35, depth: 5.1 };
       this.boxSign = -serveX(s, this.score.deuceSide());
-      const half = COURT.halfW / 2 - 0.5, err = p.L ? p.L.serr : 1; // the CPU's serve strays more than a person's best: no level serves better than the player can
+      const half = COURT.halfW / 2 - 0.5, tight = this.stake / 3, err = p.L ? p.L.serr * (1 + p.L.nerve * tight) : 1 + TUNE.nerve * (p.C ? p.C.nerve : 1) * tight; // the CPU's serve strays more than a person's best; everybody's strays more on a big point
       const tx = this.boxSign * COURT.halfW / 2 + clamp(ax, -1, 1) * half + gauss() * S.sx * err, depth = S.depth + gauss() * S.sd * err;
       const netFail = rnd() < S.nf * err;
       p.cool = 0.35;
@@ -538,7 +538,7 @@
       if (opp.human && qd) { opp.ready = { type: qd, t: 0 }; opp.charge = 0; }
       opp.queued = me.queued = null; opp.seenD = me.seenD = 1e9; opp.seenT = me.seenT = -9;
       me.ai.plan = null; if (me.L) { me.ai.hold = me.L.hold; me.ai.lean = (rnd() * 2 - 1) * me.L.lean; }
-      this.emit({ type: 'hit', pid, kind, power: b.power, x: b.x, y: b.y, z: b.z, speed: Math.hypot(b.vx, b.vy, b.vz), rpm: Math.round(top), wing: o.wing || '', tim: o.tim || 0, jam: o.jam || 0, stretch: o.stretch || 0, run: o.run || 0, ret: o.ret || 0 });
+      this.emit({ type: 'hit', pid, kind, power: b.power, x: b.x, y: b.y, z: b.z, speed: Math.hypot(b.vx, b.vy, b.vz), rpm: Math.round(top), wing: o.wing || '', tim: o.tim || 0, jam: o.jam || 0, stretch: o.stretch || 0, run: o.run || 0, ret: o.ret || 0, shank: o.shank ? 1 : 0 });
     }
     _isIn(x, y) {
       const b = this.ball, s = this.players[b.lastHitter].side;
@@ -820,6 +820,7 @@
     }
     _strike(p, type, ax, ay, charge, err, pace, flub, q, loose) {
       const b = this.ball, s = p.side, an = p.anim;
+      if (p.human) err *= 1 + TUNE.nerve * (p.C ? p.C.nerve : 1) * this.stake / 3; // the big points are tight for a person too (the CPU's nerve is in its own err)
       const stretch = q.stretch, timing = Math.max(q.early, q.late);
       if (stretch > 0.3) p.stag = 0.1 + 0.3 * stretch; // thrown off balance by the reach: a moment before the feet are back under the body
       // how hard this ball was to play: reaching, jammed, on the run, or simply coming fast (a serve always counts)
@@ -867,12 +868,17 @@
       const lift = kind === 'top' || kind === 'flat' ? 0.1 * low * low : 0; // a low ball hit hard finds the net
       let netFail = rnd() < ((0.006 + 0.012 * rush + TUNE.retNet * ret * ret + TUNE.runNet * runX * runX + 0.12 * stretch * stretch * stretch + 0.09 * q.late * q.late + 0.07 * q.jam * q.jam + lift) * (kind === 'flat' ? 1.6 : 1)) * err * ce;
       if (flub) { if (rnd() < 0.5) netFail = true; else depth += 2.4 + rnd() * 2; }
+      // Off the frame. A ball that was met badly and is already on its way out or into the net is, as often as not, a mishit:
+      // it leaves slowly with no spin and sails. Only the look and the sound change: a ball that was going in still goes in.
+      const bad = Math.abs(tx) > COURT.halfW + LINE || depth > COURT.halfL + LINE;
+      const shank = !flub && p.human && kind !== 'smash' && q.wing !== 'tw' && off > 0.55 && (bad || netFail) && rnd() < TUNE.shank;
+      if (shank) { v *= 0.7; top *= 0.3; if (!netFail) { clear += 0.5; depth += depth > COURT.halfL ? 0.8 : 0; tx *= Math.abs(tx) > COURT.halfW ? 1.12 : 1; } }
       if (jump > 0.5 && rnd() < (jump - 0.5) * 0.6 * err * ce) { v *= 0.62; if (rnd() < 0.4) netFail = true; else depth += 2.2 + rnd() * 3; } // at full stretch in the air it comes off the frame now and then
       if (an.kind !== 'swing') { an.kind = 'swing'; an.sub = q.wing === 'oh' ? 'oh' : q.wing; an.wing = q.wing; an.t = BODY.swing / 0.5; an.dur = 0.5; }
       p.cool = 0.3; p.ready = null; p.charge = 0; p.set = false;
       if (jump > 0.3) p.stag = Math.max(p.stag, 0.12 + 0.2 * jump); // coming down again
       p.en = Math.max(0, p.en - (0.006 + 0.008 * charge + 0.006 * jump) * (C ? C.tire : 1));
-      this._hit(p.id, kind, tx, -s * Math.max(1.2, depth), v, top, 0, { clear, netFail, power: full ? 1 : 0, wing: q.wing, tim: q.late - q.early, jam: q.jam, stretch, jump, run, ret });
+      this._hit(p.id, kind, tx, -s * Math.max(1.2, depth), v, top, 0, { clear, netFail, power: full ? 1 : 0, wing: q.wing, tim: q.late - q.early, jam: q.jam, stretch, jump, run, ret, shank: shank || flub });
     }
     // Start the forward swing: contact comes lead seconds from now, wherever the ball is by then. o carries what a CPU player
     // decided as it swung; a person's aim is read off the stick at contact.
@@ -1192,7 +1198,10 @@
       }
       if (st === 'rally' && !p.sw && this._tweenerChance(p)) this._tweener(p);
       if (p.stag > 0) { p.stag -= dt; mul *= 0.4; }
+      const v0 = Math.hypot(p.vx, p.vy);
       stepMove(p, ix, iy, mul, dt);
+      // on clay a hard stop is a slide
+      const v1 = Math.hypot(p.vx, p.vy); p.slide = clamp(p.slide + (this.surf.key === 'clay' && v0 - v1 > 5 * dt && v1 > 1.2 ? dt / 0.08 : -dt / 0.18), 0, 1);
       p.x += p.vx * dt; p.y += p.vy * dt;
       let x0 = -AREA.x, x1 = AREA.x;
       if (srv && (st === 'preServe' || st === 'toss')) { if (serveX(p.side, this.score.deuceSide()) > 0) { x0 = 0.3; x1 = 3.9; } else { x0 = -3.9; x1 = -0.3; } }
