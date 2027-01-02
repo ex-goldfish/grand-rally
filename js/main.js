@@ -3,7 +3,7 @@
   'use strict';
   const TG = window.TG, AU = TG.Audio, NET = TG.Net;
   const el = {};
-  for (const id of ['cv', 'hud', 'r0', 'r1', 'tag', 'chip', 'banner', 'bMain', 'bSub', 'hint', 'pad', 'stick', 'knob', 'bTop', 'bSlice', 'bLob',
+  for (const id of ['rp', 'rpCap', 'rpSkip', 'lt', 'ltK', 'ltV', 'flash', 'btnHi', 'cv', 'hud', 'r0', 'r1', 'tag', 'chip', 'banner', 'bMain', 'bSub', 'hint', 'pad', 'stick', 'knob', 'bTop', 'bSlice', 'bLob',
     'menu', 'help', 'pause', 'result', 'optNote', 'start', 'btnHelp', 'btnHelp2', 'btnHelpClose', 'btnAssist', 'btnSetup', 'setup', 'btnSetupClose', 'bFlat', 'en0', 'en1', 'btnSound', 'btnSound2', 'btnPause', 'btnResume',
     'btnRestart', 'btnQuit', 'btnAgain', 'btnMenu2', 'resTitle', 'resScore', 'resStats', 'resRally', 'resNet', 'pauseNote',
     'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'scout', 'scTitle', 'scPlays', 'scSoft', 'pauseScout', 'psTitle', 'psPlays', 'psSoft', 'psReads', 'styleNote', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'kvShirt', 'kvShorts', 'kvRacket', 'charNote', 'charStats', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
@@ -17,7 +17,7 @@
     format: { quick: '3게임. 세 게임을 먼저 따면 이깁니다. 3-3이면 타이브레이크.', set1: '1세트. 여섯 게임 한 세트, 6-6이면 타이브레이크.', set3: '3세트. 두 세트를 먼저 따면 이깁니다.' },
   };
   const TIPS = ['버튼을 누른 채 멈춰 서면 옆의 원이 차오릅니다. 가득 차면 강타!', '공은 몸 옆에서 맞힙니다. 몸으로 오는 공은 비켜설 시간이 필요합니다.', '상대가 치는 순간 멈춰 서 있으면 첫발이 빨라집니다.', '치는 순간 스틱을 기울인 쪽으로 공이 갑니다. 빈 곳을 노리세요.', '슬라이스를 누르며 스틱을 아래로 당기면 드롭샷이 됩니다.'];
-  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', voice: 'on', drill: 'mix', shirt: 'white', shorts: 'navy', racket: 'lime', char: 'all' }; // assist easy: the swing is timed for you
+  const opts = { level: 'rookie', surface: 'hard', format: 'quick', sound: true, nick: '', assist: 'easy', hand: 'right', style: 'random', side: 'right', size: 'normal', vib: 'on', voice: 'on', cam: 'game', replay: 'on', drill: 'mix', shirt: 'white', shorts: 'navy', racket: 'lime', char: 'all' }; // assist easy: the swing is timed for you
   const keys = Object.create(null), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
   const pad = { gp: null, down: {}, aim: false, seen: false }; // a game controller, when one is plugged in
   let mode = 'menu', match = null, demo = null, names = ['나', '루키']; // mode: menu | play | pause | over | lost
@@ -42,6 +42,8 @@
       if (j.size === 'big' || j.size === 'normal') opts.size = j.size;
       if (j.vib === 'on' || j.vib === 'off') opts.vib = j.vib;
       if (j.voice === 'on' || j.voice === 'off') opts.voice = j.voice;
+      if (j.cam === 'game' || j.cam === 'tv') opts.cam = j.cam;
+      if (j.replay === 'on' || j.replay === 'off') opts.replay = j.replay;
       if (TG.DRILLS[j.drill]) opts.drill = j.drill;
       if (typeof j.nick === 'string' && TG.idOk(j.nick)) opts.nick = TG.cleanId(j.nick);
       if (j.asked) opts.asked = 1;
@@ -74,6 +76,7 @@
     if (k === 'shirt' || k === 'shorts' || k === 'racket') applyKit();
     if (k === 'char') showChar(v);
     if (k === 'voice') { AU.voiceOn = v !== 'off'; if (!AU.voiceOn) AU.hush(); }
+    if (k === 'cam' && mode !== 'replay') R.setCam(v);
     if (k === 'style') { const S = TG.STYLES[v]; el.styleNote.textContent = S ? S.plays + ' ' + S.soft : ''; el.styleNote.hidden = !S; }
     if (quiet) return;
     save(); if (NOTES[k] && k !== 'drill') el.optNote.textContent = NOTES[k][v]; AU.ui();
@@ -164,6 +167,7 @@
   }
   function serveReady(m, e) {
     board(); chip('');
+    if (!e.second) pointX = { tw: 0, jump: 0, kmh: 0, cord: 0, stake: e.stakes.level, server: e.server };
     const s = e.stakes.level;
     if (!m.practice) el.tag.textContent = e.second ? '세컨드 서브' : s === 3 ? '매치 포인트' : s === 2 ? '세트 포인트' : s === 1 ? '브레이크 포인트' : e.tb ? '타이브레이크' : '';
     const tight = !m.practice && (s > 0 || e.tb); el.tag.classList.toggle('hot', tight); // a big point: everybody's ball strays a little more
@@ -231,7 +235,89 @@
     fillStats(el.resStats, rows);
     el.resRally.textContent = '가장 긴 랠리 ' + match.longest + '타';
     el.resNet.textContent = ''; el.btnAgain.disabled = false; el.btnAgain.textContent = online ? '한 판 더' : '다시 하기';
+    el.btnHi.hidden = !!online || !clips.length; el.btnHi.textContent = '하이라이트 보기 (' + clips.length + ')';
     el.result.hidden = false; el.btnAgain.focus({ preventScroll: true });
+  }
+
+  /* ---------- replays, highlights and the caption between games ---------- */
+  // Matches against the computer are recorded as they go. A point worth seeing again is shown once more, slowly and from
+  // closer in; the best few of the match can be watched in a row from the result screen.
+  let rec = null, replay = null, replayDone = null, replayBack = 'play', replayHold = 0, rview = null, clips = [], lastClip = null, sinceReplay = 9, reel = null;
+  let pointX = { tw: 0, jump: 0, kmh: 0, cord: 0, stake: 0, server: 0 };
+  function flash() { if (R.fx.calm) return; el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on'); }
+  function keepClip(c) { clips.push(c); if (clips.length > 5) { let w = 0; for (let i = 1; i < clips.length; i++) if (clips[i].score < clips[w].score) w = i; clips.splice(w, 1); } }
+  // The point just played, cut out of the recording 0.65 s after it ended (the ball has come down again by then).
+  function cutPoint(m, e, rt, x) {
+    const s = rec.strokes(), end = rec.t, r = e.res;
+    if (!s.last) return null;
+    let t0 = s.last - (s.kind === 'serve' ? 1.2 : 0.95);                                  // the toss, or the wind-up
+    if (s.prev && s.kind !== 'serve' && end - (s.prev - 0.35) <= 3.8) t0 = s.prev - 0.35;  // and the shot it answered, when that fits
+    const g = m.score.sets[m.score.sets.length - 1] || [0, 0];
+    return rec.cut(Math.max(t0, end - 5), end, s.last, { caption: rt.caption, score: rt.score, server: x.server, mine: e.winner === 0,
+      ctx: (r.match ? '매치 포인트' : r.set ? '세트 포인트' : x.stake === 1 && r.game ? '브레이크 포인트' : m.score.sets.length + '세트 ' + g[0] + '–' + g[1]) });
+  }
+  function startReplay(clip, done, label) {
+    if (!match || !clip || (mode !== 'play' && mode !== 'over')) return false;
+    replay = new TG.Replay(clip, match); replayDone = done || null; replayBack = mode; mode = 'replay'; replayHold = 0; rview = null; sinceReplay = 0;
+    for (const k in keys) keys[k] = false;
+    el.banner.classList.remove('on'); bannerLeft = 0; hint(''); el.co.classList.remove('on'); el.lt.classList.remove('on');
+    el.rp.firstElementChild.textContent = label ? '하이라이트' : '리플레이';
+    el.rpCap.textContent = (label ? label + ' · ' : '') + (clip.mine ? '나' : names[1]) + (clip.caption ? ' · ' + clip.caption : '');
+    el.rpSkip.textContent = touch ? '화면을 누르면 넘어갑니다' : '아무 키나 누르면 넘어갑니다';
+    el.rp.classList.add('on'); el.hud.classList.add('replay'); flash();
+    R.fx.clear(); R.trail.length = 0; R.setCam('tv');
+    AU.swoosh(); AU.crowd(0.5);
+    return true;
+  }
+  // stop: leave the highlights altogether instead of going on to the next one
+  function endReplay(stop) {
+    if (mode !== 'replay') return;
+    const d = replayDone; replay = null; replayDone = null;
+    el.rp.classList.remove('on'); el.hud.classList.remove('replay'); flash();
+    R.view = null; R.setCam(opts.cam); R.fx.clear(); R.trail.length = 0;
+    mode = replayBack; last = performance.now(); acc = 0;
+    if (reel) { if (!stop && ++reel.i < clips.length) { playReel(); return; } reel = null; el.result.hidden = false; el.btnHi.focus({ preventScroll: true }); return; }
+    if (d) d();
+  }
+  let skipAt = 0; // the tap that moves a replay on is not also a shot
+  function skipReplay(stop) { if (replay && replay.shown > 0.4) { skipAt = performance.now(); endReplay(stop); } }
+  function playReel() { const c = clips[reel.i]; startReplay(c, null, (reel.i + 1) + '/' + clips.length + (c.ctx ? ' · ' + c.ctx : '')); }
+  function replayFrame(dt, now) {
+    const rp = replay;
+    if (!rp.done) rp.update(dt); else if ((replayHold += dt) > 0.35) { endReplay(false); return; }
+    if (rp.events.length) for (const e of rp.events.splice(0)) {
+      if (e.type === 'hit') R.fx.spark(e.x, e.y, e.z, e.power > 0);
+      else if (e.type === 'bounce') { if (!e.silent) R.fx.bounce(e.x, e.y, e.v, match.surf.key, e.line); }
+      else if (e.type === 'net') R.fx.netHit(e.x, e.cord ? 0.5 : 1);
+    }
+    R.fx.update(dt * rp.rate());
+    // The replay camera: in close, following the ball, and staying with the player around the stroke that decided the point.
+    const b = rp.ball, h = rp.players[b.lastHitter === 0 || b.lastHitter === 1 ? b.lastHitter : rp.score.server], held = b.mode !== 'play' || b.gone;
+    const qh = R.P(h.x, h.y, 1.1), qb = held ? qh : R.P(b.x, b.y, Math.min(b.z, 2.6));
+    const stay = held ? 1 : Math.abs(rp.t - rp.clip.key) < 0.45 ? 0.7 : 0.2, far = Math.min(1, Math.max(0, ((held ? h.y : b.y) + 12) / 24));
+    const net = R.P(0, 0, 0.5), tx = qb[0] + (qh[0] - qb[0]) * stay, ty0 = qb[1] + (qh[1] - qb[1]) * stay, ty = ty0 + (net[1] - ty0) * 0.3, tz = (1.5 + 0.55 * far) * (innerHeight > innerWidth * 1.05 ? 0.9 : 1); // aimed a little towards the net: where the ball is going
+    if (!rview) rview = { x: tx, y: ty, z: tz };
+    else { const k = 1 - Math.exp(-dt / 0.28), kz = 1 - Math.exp(-dt / 0.7); rview.x += (tx - rview.x) * k; rview.y += (ty - rview.y) * k; rview.z += (tz - rview.z) * kz; }
+    R.view = rview;
+    R.draw(rp, now / 1000, { assist: false });
+  }
+  // One line of the match's numbers after a game, the way a broadcast drops one in: a different one each time.
+  let ltN = 0, ltT = 0;
+  function lowerThird() {
+    if (!match || mode !== 'play') return;
+    const a = match.stats[0], b = match.stats[1], pct = t => Math.round((t.firstIn / t.first) * 100) + '%', n = names;
+    const list = [
+      a.first >= 4 && b.first >= 4 ? ['첫 서브 성공률', n[0] + ' ' + pct(a) + ' · ' + n[1] + ' ' + pct(b)] : null,
+      a.winners + b.winners + a.unforced + b.unforced >= 4 ? ['위너 / 범실', n[0] + ' ' + a.winners + ' / ' + a.unforced + ' · ' + n[1] + ' ' + b.winners + ' / ' + b.unforced] : null,
+      a.bp + b.bp > 0 ? ['브레이크 포인트', n[0] + ' ' + a.bpWon + '/' + a.bp + ' · ' + n[1] + ' ' + b.bpWon + '/' + b.bp] : null,
+      match.longest >= 6 ? ['가장 긴 랠리', match.longest + '타'] : null,
+      a.maxServe || b.maxServe ? ['최고 서브', n[0] + ' ' + (a.maxServe ? a.maxServe + ' km/h' : '–') + ' · ' + n[1] + ' ' + (b.maxServe ? b.maxServe + ' km/h' : '–')] : null,
+      a.aces + b.aces > 0 ? ['에이스', n[0] + ' ' + a.aces + ' · ' + n[1] + ' ' + b.aces] : null,
+    ].filter(Boolean);
+    if (!list.length) return;
+    const it = list[ltN++ % list.length];
+    el.ltK.textContent = it[0]; el.ltV.textContent = it[1]; el.lt.classList.add('on');
+    clearTimeout(ltT); ltT = setTimeout(() => el.lt.classList.remove('on'), 3800);
   }
 
   /* ---------- what the match reports ---------- */
@@ -242,6 +328,7 @@
         fx.spark(e.x, e.y, e.z, e.power > 0);
         if (e.kind === 'smash') fx.kick(5); else if (e.power) fx.kick(3.5);
         if (quiet) break;
+        if (e.wing === 'tw') pointX.tw = 1; else if (e.kind === 'smash' && e.z > 2.95) pointX.jump = 1;
         if (e.wing === 'tw') banner('트위너!', e.pid === 0 ? '다리 사이로 받아쳤습니다' : names[1] + '의 다리 사이 샷', e.pid === 0 ? 'good' : '', 1.1);
         else if (e.kind === 'smash' && e.z > 2.95) banner('점프 스매시!', e.pid === 0 ? '뛰어올라 내리쳤습니다' : names[1] + '의 점프 스매시', e.pid === 0 ? 'good' : '', 1.1);
         AU.hit(e.kind, e.power, e.speed, e.shank);
@@ -263,19 +350,21 @@
         if (m.surf.key === 'clay' && e.v > 2) R.addMark(e.x, e.y);
         if (!quiet) AU.bounce(e.v, m.surf.key);
         break;
-      case 'net': fx.netHit(e.x, e.cord ? 0.5 : 1); if (!quiet) { AU.net(e.cord); if (e.cord && m.state === 'rally') AU.gasp(0.7); } break;
+      case 'net': fx.netHit(e.x, e.cord ? 0.5 : 1); if (!quiet) { if (e.cord) pointX.cord = 1; AU.net(e.cord); if (e.cord && m.state === 'rally') AU.gasp(0.7); } break;
       case 'wall': if (!quiet) AU.wall(); break;
       case 'whiff': if (!quiet) AU.swoosh(); break;
       case 'toss':
         hideScout(false);
         if (quiet) break;
         AU.crowd(0); AU.hush(); // quiet, please
+        el.lt.classList.remove('on');
         AU.toss();
         if (e.pid === 0 && tips.serve < 2) hint(touch ? '고리가 공에 닿는 순간 다시 누르세요.' : '고리가 공에 닿는 순간 다시 Space.', 3);
         break;
       case 'serve':
         if (quiet) break;
         chip((e.second ? '세컨드 서브 ' : '서브 ') + e.kmh + ' km/h'); hint(''); // hints never cover a live ball
+        pointX.kmh = e.kmh;
         R.speed = { text: e.kmh + ' km/h', t: performance.now() / 1000 };
         if (e.pid === 0) {
           const p = m.players[0];
@@ -304,6 +393,18 @@
         m.after(0.2, () => { AU.applause(lv); if (lv > 0.7) AU.roar(lv); AU.crowd(0.4 + 0.4 * lv); });
         m.after(2.4, () => AU.crowd(0.35));
         if (r.match && !online) slow = 1.3; // slow motion would pull the two screens apart
+        if (rec && m === match) {
+          const x = pointX, rt = TG.rateReplay(e, x);
+          sinceReplay++; lastClip = null;
+          if (rt.score >= 3) m.after(0.65, () => {
+            const clip = cutPoint(m, e, rt, x);
+            if (!clip) return;
+            keepClip(clip);
+            if (r.match) lastClip = clip; // shown before the result
+            else if (opts.replay !== 'off' && (rt.score >= 6 || sinceReplay >= 4)) m.after(1.45, () => startReplay(clip));
+          });
+          if (r.game && !r.set && !r.match && !e.change) m.after(2.9, lowerThird);
+        }
         m.after(1.05, () => {
           board();
           const w = names[e.winner];
@@ -336,10 +437,12 @@
         hint('');
         break;
       }
-      case 'over':
+      case 'over': {
         if (quiet) break;
-        mode = 'over'; AU.ambient(false); showResult();
+        const fin = () => { mode = 'over'; AU.ambient(false); showResult(); };
+        if (!(lastClip && opts.replay !== 'off' && startReplay(lastClip, fin))) fin(); // the last point once more, then the result
         break;
+      }
     }
   }
 
@@ -349,6 +452,8 @@
     names = ['나', oppName || '상대'];
     R.setVenue(match.surf.key); R.fx.clear(); R.trail.length = 0;
     mode = 'play'; tips = { serve: 0, recv: 0, more: 0 }; slow = 0; acc = 0; mainLabel = ''; lastState = '';
+    rec = !online && !match.practice && TG.Recorder ? new TG.Recorder() : null; replay = null; reel = null; clips = []; lastClip = null; sinceReplay = 9; ltN = 0;
+    R.view = null; R.setCam(opts.cam); el.rp.classList.remove('on'); el.lt.classList.remove('on'); el.hud.classList.remove('replay');
     for (const s of [el.menu, el.help, el.pause, el.result, el.online, el.idSheet, el.lost, el.setup, el.drill]) s.hidden = true;
     el.hud.hidden = false; el.hud.classList.toggle('touch', touch); el.hud.classList.toggle('drill', !!match.practice);
     board(); chip(''); hint(''); el.tag.textContent = ''; el.eye.className = ''; el.co.classList.remove('on'); el.scout.classList.remove('on'); clearTimeout(scoutT); R.speed = null; clockTxt = '';  el.clock.textContent = '';
@@ -419,6 +524,7 @@
     mode = 'play'; el.pause.hidden = true; el.help.hidden = true; el.setup.hidden = true; last = performance.now();
   }
   function pause() {
+    if (mode === 'replay') endReplay(true);
     if (mode !== 'play') return;
     if (!online) { showPause(); return; }
     NET.setPaused(true); // both screens stop once the host has it
@@ -432,7 +538,7 @@
   }
   function toMenu() {
     if (online) { NET.leave(); online = null; applyKit(); }
-    mode = 'menu'; match = null; AU.ambient(false);
+    mode = 'menu'; match = null; rec = null; replay = null; reel = null; clips = []; AU.ambient(false); R.view = null;
     el.hud.hidden = el.pause.hidden = el.result.hidden = el.help.hidden = el.lost.hidden = el.online.hidden = el.idSheet.hidden = el.setup.hidden = el.drill.hidden = true; el.menu.hidden = false;
     R.setVenue(opts.surface); newDemo(); layout();
   }
@@ -555,7 +661,7 @@
   function closeHelp() { el.help.hidden = true; if (helpFrom === 'pause' && mode === 'pause') el.pause.hidden = false; (helpFrom === 'pause' ? el.btnResume : el.start).focus({ preventScroll: true }); }
   function openSetup(from) { setupFrom = from; if (from === 'pause') el.pause.hidden = true; el.setup.hidden = false; el.btnSetupClose.focus({ preventScroll: true }); AU.init(); syncSound(); AU.ui(); }
   function closeSetup() { el.setup.hidden = true; if (setupFrom === 'pause' && mode === 'pause') el.pause.hidden = false; (setupFrom === 'pause' ? el.btnResume : el.btnSetup).focus({ preventScroll: true }); }
-  function press(shot) { if (mode === 'play') { hideScout(true); match.press(0, shot); } }
+  function press(shot) { if (mode === 'replay') { skipReplay(false); return; } if (performance.now() - skipAt < 300) return; if (mode === 'play') { hideScout(true); match.press(0, shot); } }
   function release() { if (match && match.release) match.release(0); } // with real timing, letting go is the swing
   const enShown = [-1, -1];
   function stamina() { // the thin line under each name
@@ -618,6 +724,7 @@
     const c = e.code;
     if (mode === 'play' && (c === 'Space' || c.startsWith('Arrow'))) e.preventDefault();
     if (e.repeat) return;
+    if (mode === 'replay') { e.preventDefault(); skipReplay(c === 'Escape'); return; }
     keys[c] = true;
     if (mode === 'play') {
       if (touch && (c.startsWith('Arrow') || c === 'KeyW' || c === 'KeyA' || c === 'KeyS' || c === 'KeyD')) setTouch(false);
@@ -629,6 +736,7 @@
   addEventListener('keyup', e => { const c = e.code; keys[c] = false; if (c === 'Space' || c === 'KeyJ' || c === 'KeyK' || c === 'KeyL') release(); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   addEventListener('touchstart', () => setTouch(true), { passive: true });
+  addEventListener('pointerdown', () => { if (mode === 'replay') skipReplay(false); }, true); // a tap anywhere moves a replay on
   document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
   addEventListener('contextmenu', e => e.preventDefault());
 
@@ -713,6 +821,7 @@
   el.btnPause.addEventListener('click', pause);
   el.btnResume.addEventListener('click', resume);
   el.btnRestart.addEventListener('click', () => { if (match && match.practice) startPractice(); else startMatch(); });
+  el.btnHi.addEventListener('click', () => { if (mode !== 'over' || !clips.length || online) return; AU.init(); reel = { i: 0 }; el.result.hidden = true; playReel(); });
   el.btnAgain.addEventListener('click', () => {
     if (!online) { startMatch(); return; }
     NET.again(); el.btnAgain.disabled = true; el.btnAgain.textContent = '상대를 기다리는 중…'; netOut(true);
@@ -765,6 +874,7 @@
     netIn();
     const cur = mode === 'menu' ? demo : match;
     if (!cur) return;
+    if (mode === 'replay' && replay) { replayFrame(dt, now); return; }
     const gp = cur === match ? readPad() : null; // also while paused: Start has to be able to resume
     if (mode !== 'pause' && mode !== 'lost') {
       if (cur === match) {
@@ -778,11 +888,13 @@
       acc += dt * ts;
       for (let n = 0; acc >= STEP && n < 16; n++) {
         cur.update(STEP); acc -= STEP;
+        if (rec && cur === match) rec.tick(cur, STEP);
         if (cur.events.length) {
           const ev = cur.events.splice(0);
           if (online === 'host') NET.record(ev);
-          for (const e of ev) on(cur, e, cur === demo);
+          for (const e of ev) { if (rec && cur === match) rec.note(e); on(cur, e, cur === demo); if (mode === 'replay') break; }
         }
+        if (mode === 'replay') break;
       }
       if (acc > STEP * 4) acc = 0;
       R.fx.update(dt * ts);
@@ -803,7 +915,7 @@
     el.optNote.textContent = NOTES.level[opts.level];
     if (data && typeof data.nick === 'string' && TG.idOk(data.nick)) opts.nick = TG.cleanId(data.nick);
     el.nick.value = opts.nick;
-    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'voice', 'drill', 'shirt', 'shorts', 'racket', 'char']) setOpt(k, opts[k], true);
+    NET.init(); NET.busy = () => mode !== 'menu' || !el.idSheet.hidden; syncAssist(); for (const k of ['hand', 'style', 'side', 'size', 'vib', 'voice', 'cam', 'replay', 'drill', 'shirt', 'shorts', 'racket', 'char']) setOpt(k, opts[k], true);
     R.fx.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     R.venue = opts.surface;
     syncSound(); layout(); newDemo();
@@ -831,5 +943,5 @@
   }
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
   // test hook: lets a script read the state and drive the game
-  window.__grandRally = { get match() { return match; }, get demo() { return demo; }, get mode() { return mode; }, get online() { return online; }, R, NET, press, showEye, AU, on };
+  window.__grandRally = { get match() { return match; }, get demo() { return demo; }, get mode() { return mode; }, get online() { return online; }, get rec() { return rec; }, get clips() { return clips; }, get replay() { return replay; }, R, NET, press, showEye, AU, on, startReplay, opts };
 })();

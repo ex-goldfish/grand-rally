@@ -192,7 +192,10 @@
       this.w = 1; this.h = 1; this.dpr = 1; this.rect = { x: 0, y: 0, w: 1, h: 1 };
       this.venue = 'hard'; this.f = 1; this.ox = 0; this.oy = 0; this.sp = 0; this.cp = 1; this.cy = 0; this.cz = 0; this.sq = 0.5;
       this.fx = new FX(); this.marks = []; this.trail = [];
+      this.cam = 'game'; // game: steep enough to fill the screen; tv: low behind the baseline, as a match is televised
+      this.view = null;  // { x, y, z }: zoom in z times on that point of the picture (a replay follows the ball this way)
     }
+    setCam(k) { k = k === 'tv' ? 'tv' : 'game'; if (k !== this.cam) { this.cam = k; this.fit(); this.build(); } }
     setVenue(k) { if (VENUES[k] && k !== this.venue) { this.venue = k; this.marks.length = 0; this.build(); } }
     resize(w, h, dpr, rect) {
       this.w = w; this.h = h; this.dpr = dpr; this.rect = rect;
@@ -213,13 +216,16 @@
       const r = this.rect, B = AREA.back, key = [[-5.9, -B - 0.3, 0], [5.9, -B - 0.3, 0], [-5.9, B - 0.1, 0], [5.9, B - 0.1, 0], [0, B - 0.1, 2.4]];
       let best = null;
       this.f = 1; this.ox = 0; this.oy = 0;
-      for (let deg = 30; deg <= 58; deg++) {
+      const at = deg => {
         this._cam(deg * DEG);
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
         for (const q of key) { const p = this.P(q[0], q[1], q[2]); u0 = Math.min(u0, p[0]); u1 = Math.max(u1, p[0]); v0 = Math.min(v0, p[1]); v1 = Math.max(v1, p[1]); }
-        const s = Math.min(r.w / (u1 - u0), r.h / (v1 - v0));
-        if (!best || s > best.s * 1.0005) best = { deg, s, v1 };
-      }
+        return { deg, s: Math.min(r.w / (u1 - u0), r.h / (v1 - v0)), v1 };
+      };
+      for (let deg = 30; deg <= 58; deg++) { const t = at(deg); if (!best || t.s > best.s * 1.0005) best = t; }
+      // The television view sits ten degrees lower than that, down to the 20 degrees of a real broadcast: the players are larger on
+      // a wide screen, and the far court is flatter.
+      if (this.cam === 'tv') best = at(Math.max(20, best.deg - 10));
       this._cam(best.deg * DEG);
       this.f = best.s; this.ox = r.x + r.w / 2; this.oy = r.y + r.h - best.s * best.v1;
       const a = this.P(0, -0.5, 0), b = this.P(0, 0.5, 0), m = this.P(0, 0, 0);
@@ -619,6 +625,10 @@
       this.recv = (m.state === 'preServe' || m.state === 'toss') && !m.practice ? 1 - m.score.server : -1; this.tossing = m.state === 'toss';
       const kx = fx.shake ? Math.sin(fx.t * 90) * fx.shake : 0, ky = fx.shake ? Math.cos(fx.t * 70) * fx.shake * 0.6 : 0;
       c.setTransform(d, 0, 0, d, 0, 0);
+      if (this.view) { // zoomed in on part of the picture, never past its edge
+        const v = this.view, z = Math.max(1, v.z), hx = this.w / (2 * z), hy = this.h / (2 * z);
+        c.translate(this.w / 2, this.h / 2); c.scale(z, z); c.translate(-clamp(v.x, hx, this.w - hx), -clamp(v.y, hy, this.h - hy));
+      }
       c.drawImage(this.bg, kx, ky, this.w, this.h);
       c.translate(kx, ky);
       if (this.speed && time - this.speed.t < 3.4) { // the speed gun: the middle board at the far end shows the last serve

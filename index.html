@@ -127,7 +127,25 @@ kbd{font:700 12px/1 var(--display);letter-spacing:.04em;border:1px solid var(--r
 #keys kbd{margin-right:5px}
 @media (min-width:900px) and (min-height:600px){#board{transform:scale(1.35);transform-origin:left top} #tags{top:calc(106px + var(--st));transform:scale(1.25);transform-origin:left top} #btnPause{transform:scale(1.2);transform-origin:right top} #eye{top:calc(78px + var(--st));transform:scale(1.25);transform-origin:right top} #co{transform:translateX(-50%) scale(1.2);transform-origin:center top}}
 #hud.touch #keys,#hud:not(.touch) #pad,#hud:not(.touch) #stick,#hud:not(.touch) #btns{display:none}
+#rp{position:absolute;left:calc(10px + var(--sl));top:calc(102px + var(--st));max-width:calc(100% - 20px - var(--sl) - var(--sr));display:none;align-items:center;gap:8px;flex-wrap:wrap;font:600 13px/1.2 var(--body)}
+#rp.on{display:flex}
+#rp b{background:#e5484d;color:#fff;font:700 12px/1 var(--body);letter-spacing:.08em;padding:6px 9px 6px 22px;position:relative}
+#rp b::before{content:"";position:absolute;left:8px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#fff;animation:rpDot 1s steps(2,start) infinite}
+@keyframes rpDot{50%{opacity:.2}}
+#rp span{background:var(--slab);padding:5px 9px 6px;color:var(--chalk)}
+#rp i{font:500 11px/1 var(--body);font-style:normal;color:var(--dim);background:var(--slab);padding:6px 8px}
+#hud.replay #tags,#hud.replay #btnPause,#hud.replay #eye,#hud.replay #scout{visibility:hidden}
+#hud.replay #btns,#hud.replay #pad,#hud.replay #stick{opacity:.18}
+#lt{position:absolute;left:50%;top:24%;transform:translateX(-50%);width:max-content;max-width:min(92%,460px);display:flex;align-items:stretch;opacity:0;visibility:hidden;transition:opacity .25s;font:600 13px/1.25 var(--body)}
+#lt.on{opacity:1;visibility:visible}
+#lt b{background:var(--chalk);color:var(--night);padding:7px 10px;font-weight:700;white-space:nowrap}
+#lt span{background:var(--slab);color:var(--chalk);padding:7px 11px;font-variant-numeric:tabular-nums}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:40}
+#flash.on{animation:flashCut .3s ease-out}
+@keyframes flashCut{0%{opacity:.5}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#rp b::before,#flash.on{animation:none}}
 </style>
+<div id="flash"></div>
 <div id="hud" hidden>
   <div id="board" role="status">
     <div class="brow" id="r0"><i></i><b></b><span class="gs"></span><em></em><span class="en"><span id="en0"></span></span></div>
@@ -140,6 +158,8 @@ kbd{font:700 12px/1 var(--display);letter-spacing:.04em;border:1px solid var(--r
   <button id="btnPause" type="button" aria-label="일시정지"></button>
   <div id="banner"><div id="bMain"></div><div id="bSub"></div></div>
   <div id="hint"></div>
+  <div id="rp" aria-live="polite"><b>리플레이</b><span id="rpCap"></span><i id="rpSkip"></i></div>
+  <div id="lt"><b id="ltK"></b><span id="ltV"></span></div>
   <div id="pad"></div>
   <div id="stick"><div id="knob"></div></div>
   <div id="btns">
@@ -290,6 +310,8 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
       <li><b>빗맞음</b><span>타이밍이 많이 어긋나거나 팔을 끝까지 뻗어 겨우 닿은 공이 빗나갈 때는, 라켓 테두리에 맞아 힘없이 떠서 나가는 경우가 많습니다. 소리도 다릅니다. 상대도 똑같이 빗맞습니다.</span></li>
       <li><b>클레이 코트</b><span>클레이에서는 급하게 멈추면 미끄러집니다. 멈추는 데 더 오래 걸리니 한 발 먼저 움직이세요. 잔디도 하드 코트보다 조금 미끄럽습니다.</span></li>
       <li><b>소리</b><span>샷마다 소리가 다르고 공이 빠를수록 크게 울립니다. 관중은 랠리가 길어지면 술렁이고 서브 직전에는 조용해집니다. 주심이 점수를 말해 주며, 설정에서 주심 음성만 끌 수 있습니다.</span></li>
+      <li><b>리플레이와 하이라이트</b><span>컴퓨터와의 경기에서 에이스, 위너, 긴 랠리, 트위너처럼 볼 만한 포인트가 나오면 가까이에서 느리게 한 번 더 보여 줍니다. 화면을 누르거나 아무 키나 누르면 바로 넘어갑니다. 경기가 끝나면 결과 화면에서 그 경기의 좋은 장면을 이어서 볼 수 있습니다. 설정에서 리플레이를 끌 수 있습니다.</span></li>
+      <li><b>카메라</b><span>설정에서 게임용과 중계용을 고를 수 있습니다. 게임용은 코트를 위에서 넓게 보여 줘 공의 깊이를 읽기 쉽습니다. 중계용은 실제 중계처럼 더 낮은 각도입니다. 가로 화면에서는 선수가 더 크게 보이지만 먼 쪽 코트가 납작해져 깊이를 읽기가 어려워지고, 세로 화면에서는 선수 크기는 그대로이고 각도만 낮아집니다.</span></li>
       <li><b>상대 분석</b><span>경기가 시작될 때 상대가 어떻게 치는지와 약점이 잠깐 뜹니다. 샷 버튼을 누르면 바로 사라지고, 일시정지 화면에서 다시 볼 수 있습니다. 상대마다 통하는 수가 다릅니다. 프로와 챔피언은 경기 중에 내 실수가 많은 쪽을 알아내 그쪽을 더 노리고, 잘 통한 서브 방향을 더 자주 씁니다.</span></li>
       <li><b>포인트가 끝나는 법</b><span>실제 경기처럼 대부분의 포인트는 네 번 안에 끝납니다. 빠른 첫 서브는 받아넘기기 어려워서, 리턴은 코트 가운데로 깊지 않게 막아 넣는 편이 안전합니다. 뛰면서 치거나 팔을 뻗어 치면 힘이 빠지고 빗나가니, 먼저 가서 서서 치세요. 상대가 한쪽으로 몰렸을 때 빈 곳으로 치면 그대로 끝나거나 실수를 끌어냅니다. 공이 빗나간 까닭은 선수 위에 잠깐 뜹니다(서브에 밀림, 뛰면서 침, 늦음 등).</span></li>
       <li><b>스플릿 스텝</b><span>상대가 공을 치는 순간 서 있거나 천천히 움직이고 있으면 선수가 제자리에서 살짝 뛰었다 내려서고, 발밑에 흰 고리가 잠깐 뜹니다. 그 뒤 0.3초쯤 첫걸음이 훨씬 빠릅니다. 달리는 중에 상대가 치면 이 도움이 없으니, 치고 나서 자리로 돌아와 멈춰 있는 것이 중요합니다.</span></li>
@@ -330,6 +352,8 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
     <div class="opt"><span>버튼</span><div class="seg two" data-opt="side"><button type="button" data-v="right">오른쪽</button><button type="button" data-v="left">왼쪽</button></div></div>
     <div class="opt"><span>크기</span><div class="seg two" data-opt="size"><button type="button" data-v="normal">보통</button><button type="button" data-v="big">크게</button></div></div>
     <div class="opt"><span>진동</span><div class="seg two" data-opt="vib"><button type="button" data-v="on">켬</button><button type="button" data-v="off">끔</button></div></div>
+    <div class="opt"><span>카메라</span><div class="seg two" data-opt="cam"><button type="button" data-v="game">게임용</button><button type="button" data-v="tv">중계용</button></div></div>
+    <div class="opt"><span>리플레이</span><div class="seg two" data-opt="replay"><button type="button" data-v="on">켬</button><button type="button" data-v="off">끔</button></div></div>
     <div class="opt"><span>주심 음성</span><div class="seg two" data-opt="voice"><button type="button" data-v="on">켬</button><button type="button" data-v="off">끔</button></div></div>
     <button class="btn pri" id="btnSetupClose" type="button">확인</button>
   </div>
@@ -367,6 +391,7 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
     <p id="resRally"></p>
     <p id="resNet"></p>
     <button class="btn pri" id="btnAgain" type="button">다시 하기</button>
+    <button class="btn" id="btnHi" type="button" hidden>하이라이트 보기</button>
     <button class="btn" id="btnMenu2" type="button">메뉴로 나가기</button>
   </div>
 </section>
@@ -415,11 +440,12 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
   </div>
 </section>
 </div>
-<script src="js/core.js?v=16"></script>
-<script src="js/peerjs.min.js?v=16"></script>
-<script src="js/net.js?v=16"></script>
-<script src="js/audio.js?v=16"></script>
-<script src="js/render.js?v=16"></script>
-<script src="js/main.js?v=16"></script>
+<script src="js/core.js?v=17"></script>
+<script src="js/peerjs.min.js?v=17"></script>
+<script src="js/net.js?v=17"></script>
+<script src="js/audio.js?v=17"></script>
+<script src="js/render.js?v=17"></script>
+<script src="js/replay.js?v=17"></script>
+<script src="js/main.js?v=17"></script>
 </body>
 </html>
