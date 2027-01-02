@@ -6,7 +6,7 @@
   for (const id of ['cv', 'hud', 'r0', 'r1', 'tag', 'chip', 'banner', 'bMain', 'bSub', 'hint', 'pad', 'stick', 'knob', 'bTop', 'bSlice', 'bLob',
     'menu', 'help', 'pause', 'result', 'optNote', 'start', 'btnHelp', 'btnHelp2', 'btnHelpClose', 'btnAssist', 'btnSetup', 'setup', 'btnSetupClose', 'bFlat', 'en0', 'en1', 'btnSound', 'btnSound2', 'btnPause', 'btnResume',
     'btnRestart', 'btnQuit', 'btnAgain', 'btnMenu2', 'resTitle', 'resScore', 'resStats', 'resRally', 'resNet', 'pauseNote',
-    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'kvShirt', 'kvShorts', 'kvRacket', 'charNote', 'charStats', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
+    'clock', 'eye', 'eyeCv', 'eyeTxt', 'co', 'coTitle', 'coStats', 'scout', 'scTitle', 'scPlays', 'scSoft', 'pauseScout', 'psTitle', 'psPlays', 'psSoft', 'psReads', 'styleNote', 'btnDrill', 'drill', 'drillNote', 'btnDrillGo', 'btnDrillClose', 'btnSetup2', 'keys', 'btnOnline', 'online', 'netStatus', 'netDiag', 'nick', 'ring', 'ringText', 'btnAccept', 'btnDecline', 'dial', 'roster', 'rosterN', 'byId', 'friend', 'btnCall', 'btnInvite', 'idSheet', 'idIn', 'idNote', 'btnIdOk', 'btnIdSkip', 'btnOnlineClose', 'kvShirt', 'kvShorts', 'kvRacket', 'charNote', 'charStats', 'lost', 'lostText', 'btnLostOk']) el[id] = document.getElementById(id);
   const R = new TG.Renderer(el.cv);
   const STEP = 1 / 120, STORE = 'grand-rally';
   const NOTES = {
@@ -72,6 +72,7 @@
     if (k === 'drill') el.drillNote.textContent = NOTES.drill[v];
     if (k === 'shirt' || k === 'shorts' || k === 'racket') applyKit();
     if (k === 'char') showChar(v);
+    if (k === 'style') { const S = TG.STYLES[v]; el.styleNote.textContent = S ? S.plays + ' ' + S.soft : ''; el.styleNote.hidden = !S; }
     if (quiet) return;
     save(); if (NOTES[k] && k !== 'drill') el.optNote.textContent = NOTES[k][v]; AU.ui();
     if (k === 'vib' && v === 'on') buzz(18);
@@ -237,6 +238,7 @@
       case 'wall': if (!quiet) AU.wall(); break;
       case 'whiff': if (!quiet) AU.swoosh(); break;
       case 'toss':
+        hideScout(false);
         if (quiet) break;
         AU.toss();
         if (e.pid === 0 && tips.serve < 2) hint(touch ? '고리가 공에 닿는 순간 다시 누르세요.' : '고리가 공에 닿는 순간 다시 Space.', 3);
@@ -314,11 +316,34 @@
     mode = 'play'; tips = { serve: 0, recv: 0, more: 0 }; slow = 0; acc = 0; mainLabel = ''; lastState = '';
     for (const s of [el.menu, el.help, el.pause, el.result, el.online, el.idSheet, el.lost, el.setup, el.drill]) s.hidden = true;
     el.hud.hidden = false; el.hud.classList.toggle('touch', touch); el.hud.classList.toggle('drill', !!match.practice);
-    board(); chip(''); hint(''); el.tag.textContent = ''; el.eye.className = ''; el.co.classList.remove('on'); R.speed = null; clockTxt = '';  el.clock.textContent = '';
+    board(); chip(''); hint(''); el.tag.textContent = ''; el.eye.className = ''; el.co.classList.remove('on'); el.scout.classList.remove('on'); clearTimeout(scoutT); R.speed = null; clockTxt = '';  el.clock.textContent = '';
     layout();
     const S = match.players[1].S; // say how this opponent plays, so there is something to plan against
     if (match.practice) banner('연습 코트', TG.DRILLS[match.practice] + ' · ' + match.surf.name + ' 코트', '', 1.8, true);
     else banner(names[0] + ' vs ' + names[1], (online && TG.CHARS[NET.oppChar] ? '상대 ' + TG.CHARS[NET.oppChar].name + ' · ' : '') + (S ? S.name + (match.players[1].lefty ? ' · 왼손' : '') + ' · ' : '') + match.surf.name + ' 코트 · ' + match.format.name, '', S ? 2.4 : 1.7, true);
+  }
+  // What kind of player is across the net: how it builds a point and where it comes apart. Shown for a few seconds as the match
+  // starts, without getting in the way of the controls, and kept in the pause sheet with what it has worked out about the player.
+  let scoutT = 0;
+  function showScout(m) {
+    const sc = m.scout && m.scout(); if (!sc || m.state !== 'preServe' || m.ball.mode !== 'held') return; // only while nothing is happening yet
+    el.scTitle.textContent = '상대 분석 · ' + m.level.name + ' ' + sc.name;
+    el.scPlays.textContent = sc.plays; el.scSoft.textContent = sc.soft; el.scout.classList.add('on');
+    clearTimeout(scoutT); scoutT = setTimeout(() => el.scout.classList.remove('on'), 9000);
+  }
+  // Gone as soon as play starts. A shot button puts it away early, and an opponent waiting to serve then gets on with it.
+  function hideScout(skip) {
+    if (!el.scout.classList.contains('on')) return;
+    el.scout.classList.remove('on'); clearTimeout(scoutT);
+    if (skip && match && !online && match.state === 'preServe' && match.score.server === 1) { const a = match.players[1].ai; a.wait = Math.min(a.wait, 0.6); }
+  }
+  function fillPauseScout() {
+    const sc = !online && match && !match.practice && match.scout ? match.scout() : null;
+    el.pauseScout.hidden = !sc; if (!sc) return;
+    el.psTitle.textContent = '상대 분석 · ' + match.level.name + ' ' + sc.name; el.psPlays.textContent = sc.plays; el.psSoft.textContent = sc.soft;
+    const wing = { bh: '백핸드', fh: '포핸드' }, to = { bh: '백핸드 쪽', body: '몸 쪽', fh: '포핸드 쪽' };
+    el.psReads.textContent = (sc.reads ? '상대가 내 ' + wing[sc.reads] + '에서 실수가 많다고 보고 그쪽을 노립니다. ' : '') + (sc.serveTo ? '서브는 잘 통한 ' + to[sc.serveTo] + '으로 더 자주 넣습니다.' : '');
+    el.psReads.hidden = !el.psReads.textContent;
   }
   function startMatch(snap) {
     if (online) { NET.leave(); online = null; applyKit(); }
@@ -327,7 +352,7 @@
     const fresh = !snap;
     if (snap) match.restore(snap);
     begin(match.level.name);
-    if (fresh) { const m = match; m.after(2.55, () => { if (match === m && mode !== 'menu') banner('코인 토스', m.score.server === 0 ? '내가 먼저 서브합니다' : names[1] + ' 서브로 시작합니다', '', 1.5, true); }); }
+    if (fresh) { const m = match; m.after(2.55, () => { if (match === m && mode !== 'menu') banner('코인 토스', m.score.server === 0 ? '내가 먼저 서브합니다' : names[1] + ' 서브로 시작합니다', '', 1.5, true); }); m.after(4.2, () => { if (match === m && mode !== 'menu') showScout(m); }); }
   }
   function startPractice() {
     if (online) { NET.leave(); online = null; applyKit(); }
@@ -351,6 +376,7 @@
     for (const k in keys) keys[k] = false;
     el.btnRestart.hidden = !!online;
     el.pauseNote.textContent = online ? '상대 화면도 함께 멈춥니다. 둘 중 누구든 다시 시작할 수 있습니다.' : '';
+    fillPauseScout();
     el.btnResume.focus({ preventScroll: true });
   }
   function hidePause() {
@@ -494,7 +520,7 @@
   function closeHelp() { el.help.hidden = true; if (helpFrom === 'pause' && mode === 'pause') el.pause.hidden = false; (helpFrom === 'pause' ? el.btnResume : el.start).focus({ preventScroll: true }); }
   function openSetup(from) { setupFrom = from; if (from === 'pause') el.pause.hidden = true; el.setup.hidden = false; el.btnSetupClose.focus({ preventScroll: true }); AU.init(); syncSound(); AU.ui(); }
   function closeSetup() { el.setup.hidden = true; if (setupFrom === 'pause' && mode === 'pause') el.pause.hidden = false; (setupFrom === 'pause' ? el.btnResume : el.btnSetup).focus({ preventScroll: true }); }
-  function press(shot) { if (mode === 'play') match.press(0, shot); }
+  function press(shot) { if (mode === 'play') { hideScout(true); match.press(0, shot); } }
   function release() { if (match && match.release) match.release(0); } // with real timing, letting go is the swing
   const enShown = [-1, -1];
   function stamina() { // the thin line under each name

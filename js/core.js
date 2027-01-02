@@ -32,19 +32,37 @@
   // srv: its serving pace as a share of a person's
   // No level is given more than the person has: a human stroke has err 1 and pace 1, runs at HUMAN.speed and never mishits at random.
   const LEVELS = {
-    rookie: { key: 'rookie', name: '루키', speed: 3.7, acc: 7, brk: 9, tim: 0.045, react: 0.42, hold: 0.45, rec: 0.55, err: 1.9, pace: 0.74, aim: 0.45, flub: 0.06, lean: 1.3, chg: [0, 0.45], serveQ: [0.3, 0.72], serveAim: 0.45, serr: 1.3, kill: 0.45, drop: 0.04, touch: 0.38, flat: 0.05, srv: 0.72, nerve: 0.35 },
-    pro: { key: 'pro', name: '프로', speed: 4.8, acc: 9, brk: 11.5, tim: 0.028, react: 0.29, hold: 0.32, rec: 0.75, err: 1.4, pace: 0.9, aim: 0.54, flub: 0.022, lean: 0.9, chg: [0.3, 0.85], serveQ: [0.55, 0.92], serveAim: 0.78, serr: 1.22, kill: 0.8, drop: 0.08, touch: 0.38, flat: 0.18, srv: 0.9, nerve: 0.2 },
-    champ: { key: 'champ', name: '챔피언', speed: 5.4, acc: 10, brk: 13, tim: 0.018, react: 0.22, hold: 0.22, rec: 0.9, err: 1.25, pace: 0.92, aim: 0.64, flub: 0.01, lean: 0.6, chg: [0.45, 1], serveQ: [0.72, 1.0], serveAim: 0.92, serr: 1.15, kill: 0.9, drop: 0.12, touch: 0.38, flat: 0.28, srv: 0.98, nerve: 0.08 },
+    rookie: { key: 'rookie', name: '루키', speed: 3.7, acc: 7, brk: 9, tim: 0.045, react: 0.42, hold: 0.45, rec: 0.55, err: 1.9, pace: 0.74, aim: 0.45, flub: 0.06, lean: 1.3, chg: [0, 0.45], serveQ: [0.3, 0.72], serveAim: 0.45, serr: 1.3, kill: 0.45, read: 0, soft: 1.2, drop: 0.04, touch: 0.38, flat: 0.05, srv: 0.72, nerve: 0.35 },
+    pro: { key: 'pro', name: '프로', speed: 4.8, acc: 9, brk: 11.5, tim: 0.028, react: 0.29, hold: 0.32, rec: 0.75, err: 1.4, pace: 0.9, aim: 0.54, flub: 0.022, lean: 0.9, chg: [0.3, 0.85], serveQ: [0.55, 0.92], serveAim: 0.78, serr: 1.22, kill: 0.8, read: 0.6, soft: 1, drop: 0.08, touch: 0.38, flat: 0.18, srv: 0.9, nerve: 0.2 },
+    champ: { key: 'champ', name: '챔피언', speed: 5.4, acc: 10, brk: 13, tim: 0.018, react: 0.22, hold: 0.22, rec: 0.9, err: 1.2, pace: 0.92, aim: 0.64, flub: 0.01, lean: 0.6, chg: [0.45, 1], serveQ: [0.72, 1.0], serveAim: 0.92, serr: 1.15, kill: 0.9, read: 1, soft: 0.7, drop: 0.12, touch: 0.38, flat: 0.28, srv: 0.98, nerve: 0.08 },
   };
+  // pat: how it likes to build a point (bh: work on one wing; xdl: cross-court, then change down the line; swing: side to side;
+  // net: get in; wall: deep and safe, waiting), plus: how surely it attacks the first ball after its own serve, dir: where it likes
+  // to serve (to the returner's backhand, body or forehand), weak: where its errors grow, plays/soft: what the player is told.
   // How an opponent likes to play. These are leanings, not abilities: attack (how readily it goes for the opening), net (how
   // often it follows a short ball in), sv (serve and volley), slice and flat (how much it uses them), bh (how often it rallies
   // to the backhand), with small trades in pace, steadiness, serve and foot speed. Nothing here lifts a level above a person.
   const STYLES = {
-    all: { key: 'all', name: '올라운더', attack: 0.5, net: 0.25, sv: 0.08, slice: 1, flat: 1, pace: 1, steady: 1, bh: 0.35 },
-    base: { key: 'base', name: '베이스라이너', attack: 0.75, net: 0.06, sv: 0, slice: 0.6, flat: 1.5, pace: 1.04, steady: 1.1, bh: 0.45 },
-    wall: { key: 'wall', name: '수비형', attack: 0.2, net: 0.03, sv: 0, slice: 1.6, flat: 0.3, pace: 0.93, steady: 0.7, bh: 0.3, speed: 1.06 },
-    net: { key: 'net', name: '서브 앤 발리', attack: 0.6, net: 0.75, sv: 0.6, slice: 1.4, flat: 0.8, pace: 0.98, steady: 1, bh: 0.5 },
-    serve: { key: 'serve', name: '빅서버', attack: 0.6, net: 0.2, sv: 0.15, slice: 0.8, flat: 1.3, pace: 1.02, steady: 1.15, bh: 0.35, srv: 1.07, sq: 0.12, speed: 0.95 },
+    all: { key: 'all', name: '올라운더', attack: 0.5, net: 0.25, sv: 0.08, slice: 1, flat: 1, pace: 1, steady: 1, bh: 0.35,
+      plus: 0.5, pat: { bh: 0.25, xdl: 0.3, swing: 0.25, net: 0.1, wall: 0.1 }, dir: { bh: 1, body: 1, fh: 1 }, weak: {},
+      plays: '한 가지에 치우치지 않고 포인트마다 다르게 칩니다. 백핸드를 파기도, 좌우로 흔들기도, 네트로 들어오기도 합니다.',
+      soft: '뚜렷한 약점이 없습니다. 대신 특별히 센 무기도 없으니 내가 잘하는 것을 밀어붙이세요.' },
+    base: { key: 'base', name: '베이스라이너', attack: 0.75, net: 0.06, sv: 0, slice: 0.6, flat: 1.5, pace: 1.04, steady: 1.0, bh: 0.45,
+      plus: 0.65, pat: { xdl: 0.45, swing: 0.35, bh: 0.2 }, dir: { bh: 1.4, body: 0.6, fh: 1 }, weak: { low: 1.0, fwd: 0.4 },
+      plays: '베이스라인에서 세게 치며 좌우로 크게 흔듭니다. 편한 공이 오면 방향을 바꿔 끝내려 합니다.',
+      soft: '낮게 깔리는 슬라이스를 싫어합니다. 세게 치려다 네트에 걸리거나 길게 나갑니다. 네트 앞으로 끌려 나와도 어색해합니다.' },
+    wall: { key: 'wall', name: '수비형', attack: 0.2, net: 0.03, sv: 0, slice: 1.6, flat: 0.3, pace: 0.93, steady: 0.7, bh: 0.3, speed: 1.06,
+      plus: 0.15, pat: { wall: 0.6, bh: 0.3, xdl: 0.1 }, dir: { bh: 1.2, body: 1.4, fh: 0.8 }, weak: { pass: 0.9, fwd: 0.5 },
+      plays: '깊고 높게 넘기며 내 실수를 기다립니다. 발이 빠르고 좀처럼 먼저 공격하지 않습니다.',
+      soft: '먼저 끝낼 무기가 없습니다. 무리하게 세게 칠 필요 없이 빈 곳으로 꾸준히 보내세요. 네트로 나온 상대를 뚫는 공도 약해서, 깊게 보내고 들어가 발리로 끝내도 좋습니다.' },
+    net: { key: 'net', name: '서브 앤 발리', attack: 0.6, net: 0.75, sv: 0.6, slice: 1.4, flat: 0.8, pace: 0.98, steady: 0.9, bh: 0.5,
+      plus: 0.5, pat: { net: 0.7, bh: 0.2, xdl: 0.1 }, dir: { bh: 1.3, body: 1.2, fh: 0.8 }, weak: { feet: 0.9, bh: 0.6 },
+      plays: '서브를 넣고 바로 네트로 뛰어듭니다. 랠리에서도 짧은 공만 오면 들어와 발리로 끝냅니다.',
+      soft: '뒤에 묶어 두면 백핸드에서 실수가 나옵니다. 백핸드 쪽으로 깊게 보내세요. 네트에 붙었을 때는 발밑으로 낮게 떨어지는 공과 머리 위 로브가 통합니다.' },
+    serve: { key: 'serve', name: '빅서버', attack: 0.6, net: 0.2, sv: 0.15, slice: 0.8, flat: 1.3, pace: 1.02, steady: 1.0, bh: 0.35, srv: 1.07, sq: 0.12, speed: 0.95,
+      plus: 0.9, pat: { xdl: 0.4, bh: 0.3, swing: 0.2, net: 0.1 }, dir: { bh: 1, body: 0.5, fh: 1.3 }, weak: { run: 1.0, long: 0.3 },
+      plays: '빠른 첫 서브를 넣고 다음 공을 빈 곳으로 때려 짧게 끝내려 합니다.',
+      soft: '발이 느려서 뛰면서 치면 크게 빗나갑니다. 리턴만 넣으면 그다음부터는 빈 곳으로 보내 계속 뛰게 하세요.' },
   };
   const STYLE_KEYS = Object.keys(STYLES);
   const FORMATS = {
@@ -372,7 +390,7 @@
         this.pos = [{ x: 0, y: -12.3 }, { x: 0, y: 12.3 }];
         if (this.practice === 'net') this.players[0].y = this.players[0].side * 4.2; // up at the net to start with
         this._enterFeed();
-      } else { this._setupPoint(); this._enterPreServe(); if (!this.demo) this.players[this.score.server].ai.wait += 4.1; }
+      } else { this._setupPoint(); this._enterPreServe(); if (!this.demo) this.players[this.score.server].ai.wait += 4.1 + (this.versus ? 0 : 4); } // the opening banners, and a few seconds to read what kind of player this is
     }
     _mkPlayer(id) {
       const human = !this.demo && (id === 0 || this.versus), L = human ? null : (this.demo ? LEVELS.pro : this.level);
@@ -391,7 +409,8 @@
         seenT: -9, seenD: 1e9, // when the ball was last within reach, and how close it came
         stag: 0, dash: 0, turn: false, lead: 0,               // seconds a remote player's own screen runs ahead of the position held here
         anim: { kind: 'idle', sub: 'fh', side: 1, t: 0, dur: 0.46 }, in: { x: 0, y: 0 },
-        ai: { react: 0, hold: 0, lean: 0, plan: null, wait: 1, ix: 0, iy: 0, sq: 0.7, sax: 0, jit: 0 } };
+        ai: { react: 0, hold: 0, lean: 0, plan: null, wait: 1, ix: 0, iy: 0, sq: 0.7, sax: 0, jit: 0,
+          pat: '', patPt: -1, patN: 0, patK: 3, sdir: '', seen: { fh: [0, 0], bh: [0, 0] }, srv: { bh: [0, 0], body: [0, 0], fh: [0, 0] } } }; // the last three: what it has seen of the other player this match
     }
     emit(e) { this.events.push(e); }
     after(t, fn) { this.timers.push({ t, fn }); }
@@ -456,7 +475,12 @@
         const L = p.L, a = p.ai, second = this.serveNum === 2;
         a.sq = Math.min(1, lerp(L.serveQ[0], L.serveQ[1], rnd()) + (p.S.sq || 0)); if (second) a.sq = Math.min(1, a.sq + 0.15);
         a.jit = (1 - a.sq) * 0.12 * (rnd() < 0.5 ? -1 : 1);
-        a.sax = [-1, 0, 1][(rnd() * 3) | 0] * L.serveAim * (second ? 0.5 : 1);
+        // where to serve: what the style likes, leaning towards whatever has not been coming back this match
+        const opp = this.players[1 - p.id], bhX = opp.hand * opp.side, D = p.S.dir, keys = ['bh', 'body', 'fh'];
+        const rate = keys.map(k => (a.srv[k][1] + 1) / (a.srv[k][0] + 4)), mean = (rate[0] + rate[1] + rate[2]) / 3;
+        const w = keys.map((k, i) => Math.max(0.15, D[k] * (1 + L.read * 2.5 * (rate[i] - mean))));
+        let r = rnd() * (w[0] + w[1] + w[2]); a.sdir = r < w[0] ? 'bh' : r < w[0] + w[1] ? 'body' : 'fh';
+        a.sax = (a.sdir === 'bh' ? bhX : a.sdir === 'fh' ? -bhX : 0) * L.serveAim * (second ? 0.5 : 1);
         a.sk = second ? 'kick' : rnd() < 0.3 ? 'slice' : 'flat';
       }
       this.emit({ type: 'toss', pid: p.id });
@@ -617,7 +641,9 @@
         if (b.lastHitter === 1) this._rep(false, reason === 'winner' ? 'miss' : 'feed', reason === 'winner'); else this._rep(winner === 0, reason);
         return;
       }
-      const st = this.stats;
+      const st = this.stats, lost = this.players[1 - winner], srv = this.score.server, sp = this.players[srv];
+      if ((reason === 'out' || reason === 'net') && lost.lastWing && b.lastHitter === lost.id) this.players[winner].ai.seen[lost.lastWing][1]++; // an error off that wing
+      if (sp.L && sp.ai.sdir && reason !== 'df') { const r = sp.ai.srv[sp.ai.sdir]; r[0]++; if (winner === srv && this.rallyHits <= 2) r[1]++; } // a serve there that did not come back
       if (reason === 'ace') { st[winner].aces++; st[winner].winners++; }
       else if (reason === 'winner') st[winner].winners++;
       else { st[1 - winner].errors++; if (!((this.players[1 - winner].press || 0) > 0.55)) st[1 - winner].unforced++; } // an error made under no pressure is the player's own
@@ -798,6 +824,7 @@
       if (stretch > 0.3) p.stag = 0.1 + 0.3 * stretch; // thrown off balance by the reach: a moment before the feet are back under the body
       // how hard this ball was to play: reaching, jammed, on the run, or simply coming fast (a serve always counts)
       p.press = Math.max(q.stretch || 0, q.jam || 0, clamp((Math.hypot(p.vx, p.vy) - 1.5) / 3.5, 0, 1), clamp((Math.hypot(b.vx, b.vy, b.vz) - 20) / 14, 0, 1), b.isServe ? 0.6 : 0);
+      p.lastWing = q.wing === 'fh' || q.wing === 'bh' ? q.wing : ''; if (p.lastWing) this.players[1 - p.id].ai.seen[p.lastWing][0]++; // the other side is watching
       const run = Math.min(1, Math.hypot(p.vx, p.vy) / p.speed), runX = q.wing === 'tw' ? 0 : run; // the shot between the legs is made on the run: its own odds already allow for that
       // Returning serve: the faster the serve was struck, the less time there is and the harder it is to time. A big first serve is
       // often not put back at all; a kicked second serve is close to an ordinary ball.
@@ -1039,6 +1066,29 @@
     // The shot is chosen as the swing starts, the way a player reads the point: defend when in trouble, go for it when the
     // opponent is out of position or the ball is short, and otherwise rally cross-court or to the backhand with margin.
     // How it comes off is settled at contact, like anyone's.
+    // One way of building the point, chosen as it starts from what the style likes.
+    _aiPattern(p) {
+      const a = p.ai, pt = this.stats[0].points + this.stats[1].points;
+      if (a.patPt === pt && a.pat) return a.pat;
+      a.patPt = pt; a.patN = 0; a.patK = 2 + ((rnd() * 3) | 0);
+      let r = rnd(), k = 'xdl'; for (const key in p.S.pat) { r -= p.S.pat[key]; if (r <= 0) { k = key; break; } }
+      return (a.pat = k);
+    }
+    // Which of the other player's wings has given more away this match: towards +1 the backhand, -1 the forehand. It takes a few
+    // strokes off each wing to tell, and a beginner does not look.
+    _aiRead(p) {
+      const f = p.ai.seen.fh, b = p.ai.seen.bh;
+      if (f[0] < 10 || b[0] < 10) return 0;
+      const rf = (f[1] + 1.6) / (f[0] + 20), rb = (b[1] + 1.6) / (b[0] + 20); // error rates, held towards an ordinary 8 % until there is enough to go on
+      return clamp((rb - rf) / 0.1, -1, 1) * p.L.read;                        // ten points between the wings: no doubt about it
+    }
+    // What to tell the player about the opponent: its style, and what it has worked out about them so far.
+    scout() {
+      const q = this.players[1]; if (!q.L || !q.S) return null;
+      const r = this._aiRead(q), sv = q.ai.srv; let to = '', best = 0;
+      if (q.L.read > 0) for (const k of ['bh', 'body', 'fh']) if (sv[k][0] >= 4 && sv[k][1] / sv[k][0] > best + 0.001 && sv[k][1] / sv[k][0] >= 0.4) { best = sv[k][1] / sv[k][0]; to = k; }
+      return { style: q.S.key, name: q.S.name, plays: q.S.plays, soft: q.S.soft, reads: r > 0.25 ? 'bh' : r < -0.25 ? 'fh' : '', serveTo: to };
+    }
     _aiSwing(p, e, tj) {
       const L = p.L, S = p.S, a = p.ai, opp = this.players[1 - p.id];
       const oh = e.z > 2.0, wing = oh ? 'oh' : e.side >= 0 ? 'fh' : 'bh', g = wing === 'bh' ? BODY.bh : BODY.fh, sd = Math.abs(e.side);
@@ -1050,6 +1100,10 @@
       const trouble = Math.max(stretch, clamp((mine - 13.2) / 1.5, 0, 1), set < 0.3 ? 0.5 : 0, !oh && e.z > 1.5 ? 0.5 : 0, e.z < 0.45 ? 0.4 : 0);
       const easy = set * (1 - stretch) * clamp((e.z - 0.55) / 0.3, 0, 1) * clamp((1.5 - e.z) / 0.3, 0, 1); // a ball sitting up in the hitting zone with time to set the feet
       const chance = clamp(Math.max(outPos, shortBall, (0.4 + TUNE.agg * L.kill) * easy) * (0.6 + 0.4 * set) - trouble, 0, 1); // the better the player, the less a comfortable ball is merely kept in play
+      // The point is built to a pattern (see STYLES), on the wing that has given most away so far.
+      const pat = this._aiPattern(p), bhX = opp.hand * opp.side, soft = this._aiRead(p), weakX = soft < 0 ? -bhX : bhX;
+      const plus1 = this.score.server === p.id && this.rallyHits === 2 && (shortBall > 0.2 || easy > 0.3 || outPos > 0.3) && trouble < 0.45 && rnd() < S.plus; // the first ball after my serve
+      const dtl = pat === 'xdl' && a.patN >= a.patK && trouble < 0.4 && (easy > 0.4 || chance > 0.25); // cross-court long enough: change direction
       let type = 'top', ax, ay, mode;
       if (e.n === 0 && mine < 8.5 && !(oppNet < 5.5)) { // a volley or an overhead: put it away into the open court, or drop it short
         mode = 'volley';
@@ -1063,29 +1117,45 @@
         mode = 'defend';
         type = rnd() < 0.3 * S.slice ? 'slice' : stretch > 0.8 && rnd() < 0.4 ? 'lob' : 'top';
         ax = (rnd() * 2 - 1) * 0.35; ay = 0.65 + rnd() * 0.3;
-      } else if (rnd() < chance * (0.55 + 0.6 * S.attack)) { // attack: into the open court, or behind them as they run
+      } else if (plus1 || dtl || rnd() < chance * (0.55 + 0.6 * S.attack) * (pat === 'wall' ? 0.45 : 1)) { // attack: into the open court, or behind them as they run
         mode = 'attack';
-        const side = rnd() < 0.2 && Math.abs(opp.vx) > 2 ? (Math.sign(opp.x) || open) : open;
+        const side = dtl && !plus1 ? (Math.abs(p.x) > 1 ? Math.sign(p.x) : open) : rnd() < 0.2 && Math.abs(opp.vx) > 2 ? (Math.sign(opp.x) || open) : open;
         ax = side * Math.min(1.06, lerp(L.aim, 1, TUNE.kill * L.kill) * (0.85 + 0.25 * rnd()) + 0.14 * heat); ay = 0.3 + rnd() * 0.6; // going for it: nearer the line the better the player
         if (shortBall > 0.5 && oppNet > 12.4 && rnd() < L.drop * 2 * S.slice) { type = 'slice'; ay = -1; }
         else if (set > 0.7 && rnd() < L.flat * S.flat * 2) type = 'flat';
       } else { // rally: cross-court with margin, or at the backhand
-        mode = 'rally';
-        const cross = Math.abs(p.x) > 1 ? -Math.sign(p.x) : (rnd() < 0.5 ? -1 : 1), side = rnd() < S.bh ? -opp.hand : cross;
-        ax = side * L.aim * (0.45 + 0.4 * rnd()); ay = 0.45 + rnd() * 0.45 + 0.2 * heat;
+        mode = 'rally'; a.patN++;
+        const cross = Math.abs(p.x) > 1 ? -Math.sign(p.x) : (rnd() < 0.5 ? -1 : 1);
+        let side, wide = 0.45 + 0.4 * rnd(); ay = 0.45 + rnd() * 0.45 + 0.2 * heat;
+        if (pat === 'bh') { side = weakX; wide = 0.55 + 0.3 * rnd() + 0.15 * heat; }             // at one wing, wider as it goes on
+        else if (pat === 'swing') { side = open; wide = 0.6 + 0.3 * rnd(); }                      // away from them every time
+        else if (pat === 'wall') { side = rnd() < 0.5 ? -1 : 1; wide = 0.3 * rnd(); ay = 0.7 + 0.25 * rnd(); } // deep through the middle
+        else side = rnd() < Math.abs(soft) * 0.7 ? weakX : rnd() < S.bh * 0.5 ? bhX : cross;      // cross-court, now and then at the weaker wing
+        ax = side * L.aim * wide;
         if (rnd() < L.drop * S.slice) { type = 'slice'; ay = 0.5; }
         else if (easy > 0.8 && rnd() < L.flat * S.flat * 0.5) type = 'flat'; // stepping in on a comfortable ball
       }
       // the approach: a short ball, hit deep to the backhand or the open court, and in behind it
-      if ((mode === 'attack' || mode === 'rally') && shortBall > 0.3 && !(type === 'slice' && ay < 0) && rnd() < S.net * (mode === 'attack' ? 1.2 : 0.8)) {
-        a.rush = true; ay = Math.max(ay, 0.6); if (mode === 'rally') ax = (rnd() < 0.6 ? -opp.hand : open) * L.aim * 0.8;
+      const comeIn = pat === 'net' ? shortBall > 0.15 || (a.patN >= 2 && easy > 0.5) : shortBall > 0.3 && rnd() < S.net * (mode === 'attack' ? 1.2 : 0.8);
+      if ((mode === 'attack' || mode === 'rally') && !(type === 'slice' && ay < 0) && comeIn) {
+        a.rush = true; ay = Math.max(ay, 0.6); if (mode === 'rally') ax = (rnd() < 0.6 ? weakX : open) * L.aim * 0.8;
       }
+      // where this style comes apart
+      const W = S.weak; let wk = 1;
+      if (W.bh && wing === 'bh' && mine > 9) wk += W.bh;                              // a backhand from the back of the court
+      if (W.low && !oh && e.z < 0.65) wk += W.low;                                    // a ball that stays low
+      if (W.feet && mine < 7 && e.z < 0.65) wk += W.feet;                             // at the net, a ball at the feet
+      if (W.fwd && (mode === 'volley' || (mine < 9 && e.z < 0.8))) wk += W.fwd;      // dragged up the court
+      if (W.pass && mode === 'pass') wk += W.pass;
+      if (W.run && (set < 0.5 || Math.hypot(p.vx, p.vy) > 1.5)) wk += W.run;          // made to run for it
+      const spot = wk > 1; wk = 1 + (wk - 1) * L.soft; // the better the player, the less the weakness shows
+      if (W.long) wk += W.long * heat * L.soft;                                                // a long rally
       // power needs time with the feet set, as it does for a person; nerves cost accuracy on the big points
       const charge = (mode === 'defend' ? 0.4 : 1) * Math.min(1, lerp(L.chg[0], L.chg[1], rnd()) + 0.3 * heat) * clamp((a.still || 0) / 0.5, 0.25, 1);
       const nerve = 1 + L.nerve * this.score.stakes().level / 3;
       const loose = Math.min(1, Math.abs(gauss()) * L.touch);
-      this._swing(p, type, e.t + tj, { oh, wing, ax, ay, charge, err: L.err * S.steady * (1 + 0.3 * heat) * nerve, pace: Math.min(0.99, L.pace * S.pace),
-        flub: rnd() < L.flub * (1 + 2 * stretch), loose });
+      this._swing(p, type, e.t + tj, { oh, wing, ax, ay, charge, err: L.err * S.steady * (1 + 0.3 * heat) * nerve * wk, pace: Math.min(0.99, L.pace * S.pace),
+        flub: rnd() < L.flub * (1 + 2 * stretch), loose, mode, pat, wk, spot });
     }
 
     /* --- per-step update --- */

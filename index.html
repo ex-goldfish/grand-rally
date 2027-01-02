@@ -68,6 +68,15 @@ kbd{font:700 12px/1 var(--display);letter-spacing:.04em;border:1px solid var(--r
 #eye.in span{color:var(--ball)} #eye.out span{color:#ffba54}
 #co{position:absolute;left:50%;top:26%;width:min(310px,86%);transform:translateX(-50%);background:var(--slab);border-top:3px solid var(--chalk);padding:11px 14px 5px;opacity:0;visibility:hidden;transition:opacity .25s}
 #co.on{opacity:1;visibility:visible}
+#scout{position:absolute;left:50%;top:calc(96px + var(--st));width:min(340px,88%);transform:translateX(-50%);background:var(--slab);border-top:3px solid var(--ball);padding:9px 13px 10px;opacity:0;visibility:hidden;transition:opacity .3s;pointer-events:none}
+#scout.on{opacity:1;visibility:visible}
+.sc h3{margin:0 0 5px;font:700 15px/1.2 var(--body);color:var(--chalk)}
+.sc p{margin:0 0 4px;font:500 12.5px/1.45 var(--body);color:var(--dim);text-wrap:pretty}
+.sc p b{color:var(--chalk);font-weight:600;margin-right:6px}
+.sc p:last-child{margin-bottom:0}
+.sc .reads{color:var(--ball)}
+#pauseScout{margin:2px 0 10px;padding:9px 11px;border-left:3px solid var(--ball);background:rgba(244,241,230,.05);text-align:left}
+@media (max-height:420px){#scout{top:calc(8px + var(--st));width:min(330px,56%);padding:7px 11px 8px}.sc p{font-size:11.5px;line-height:1.38}}
 #coTitle{font:italic 800 21px/1 var(--display);margin-bottom:5px}
 #co .stats div{padding:5px 0}
 #co .stats div:last-child{border-bottom:0}
@@ -124,6 +133,7 @@ kbd{font:700 12px/1 var(--display);letter-spacing:.04em;border:1px solid var(--r
   <div id="tags"><span id="tag"></span><span id="chip"></span><span id="clock"></span></div>
   <div id="eye"><b>라인 판독</b><canvas id="eyeCv" width="150" height="104"></canvas><span id="eyeTxt"></span></div>
   <div id="co"><div id="coTitle"></div><div class="stats" id="coStats"></div></div>
+  <div id="scout" class="sc" aria-live="polite"><h3 id="scTitle"></h3><p><b>플레이</b><span id="scPlays"></span></p><p><b>약점</b><span id="scSoft"></span></p></div>
   <button id="btnPause" type="button" aria-label="일시정지"></button>
   <div id="banner"><div id="bMain"></div><div id="bSub"></div></div>
   <div id="hint"></div>
@@ -273,6 +283,7 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
       <li><b>방향</b><span>샷 버튼을 누른 채 엄지를 밀면 그쪽을 겨냥합니다. 위는 깊게, 아래는 짧게. 밀지 않으면 치는 순간 스틱을 기울인 쪽으로 갑니다. 상대 코트의 노란 표적이 겨냥한 곳입니다.</span></li>
       <li><b>구질</b><span>탑스핀 <kbd>Space</kbd>은 네트를 높이 넘어 뚝 떨어지고 높이 튑니다. 플랫 <kbd>J</kbd>은 가장 빠르지만 낮게 넘어가 잘 빗나갑니다. 슬라이스 <kbd>K</kbd>는 느리게 떠가다 낮게 깔리고, 아래로 당기면 드롭샷입니다. 로브 <kbd>L</kbd>는 머리 위로 넘깁니다. 궤적 색이 구질입니다.</span></li>
       <li><b>높이</b><span>무릎과 가슴 사이에서 맞혀야 제대로 칠 수 있습니다. 높이 튄 공이나 낮게 깔린 공은 세게 치기 어렵습니다. 낮은 공은 슬라이스가 편합니다.</span></li>
+      <li><b>상대 분석</b><span>경기가 시작될 때 상대가 어떻게 치는지와 약점이 잠깐 뜹니다. 샷 버튼을 누르면 바로 사라지고, 일시정지 화면에서 다시 볼 수 있습니다. 상대마다 통하는 수가 다릅니다. 프로와 챔피언은 경기 중에 내 실수가 많은 쪽을 알아내 그쪽을 더 노리고, 잘 통한 서브 방향을 더 자주 씁니다.</span></li>
       <li><b>포인트가 끝나는 법</b><span>실제 경기처럼 대부분의 포인트는 네 번 안에 끝납니다. 빠른 첫 서브는 받아넘기기 어려워서, 리턴은 코트 가운데로 깊지 않게 막아 넣는 편이 안전합니다. 뛰면서 치거나 팔을 뻗어 치면 힘이 빠지고 빗나가니, 먼저 가서 서서 치세요. 상대가 한쪽으로 몰렸을 때 빈 곳으로 치면 그대로 끝나거나 실수를 끌어냅니다. 공이 빗나간 까닭은 선수 위에 잠깐 뜹니다(서브에 밀림, 뛰면서 침, 늦음 등).</span></li>
       <li><b>스플릿 스텝</b><span>상대가 공을 치는 순간 서 있거나 천천히 움직이고 있으면 선수가 제자리에서 살짝 뛰었다 내려서고, 발밑에 흰 고리가 잠깐 뜹니다. 그 뒤 0.3초쯤 첫걸음이 훨씬 빠릅니다. 달리는 중에 상대가 치면 이 도움이 없으니, 치고 나서 자리로 돌아와 멈춰 있는 것이 중요합니다.</span></li>
       <li><b>점프 스매시</b><span>네트 앞에서 머리 위로 넘어가는 공은 서서 2.95 m, 뛰어오르면 3.5 m까지 닿습니다. 공 밑에서 버튼을 누르면 알아서 뛰어오릅니다. 높이 뛸수록 힘이 덜 실리고 빗나가기 쉬우며, 착지하느라 다음 걸음이 늦습니다.</span></li>
@@ -307,6 +318,7 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
     <div class="opt"><span>내 손</span><div class="seg two" data-opt="hand"><button type="button" data-v="right">오른손</button><button type="button" data-v="left">왼손</button></div></div>
     <p class="note">상대가 어떻게 치는 선수인지 고릅니다. 무작위면 경기마다 바뀌고, 시작할 때 알려 줍니다.</p>
     <div class="opt"><span>상대</span><div class="seg" data-opt="style"><button type="button" data-v="random">무작위</button><button type="button" data-v="all">올라운더</button><button type="button" data-v="base">베이스라이너</button><button type="button" data-v="wall">수비형</button><button type="button" data-v="net">서브 앤 발리</button><button type="button" data-v="serve">빅서버</button></div></div>
+    <p class="note" id="styleNote"></p>
     <p class="note" id="setupNote">터치 조작. 샷 버튼이 놓일 쪽과 크기, 칠 때의 진동입니다.</p>
     <div class="opt"><span>버튼</span><div class="seg two" data-opt="side"><button type="button" data-v="right">오른쪽</button><button type="button" data-v="left">왼쪽</button></div></div>
     <div class="opt"><span>크기</span><div class="seg two" data-opt="size"><button type="button" data-v="normal">보통</button><button type="button" data-v="big">크게</button></div></div>
@@ -330,6 +342,7 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
     <div class="rule"></div>
     <p id="pauseNote" class="note"></p>
     <button class="btn pri" id="btnResume" type="button">계속하기</button>
+    <div id="pauseScout" class="sc" hidden><h3 id="psTitle"></h3><p><b>플레이</b><span id="psPlays"></span></p><p><b>약점</b><span id="psSoft"></span></p><p class="reads" id="psReads"></p></div>
     <button class="btn" id="btnRestart" type="button">처음부터 다시</button>
     <button class="btn" id="btnHelp2" type="button">조작법 보기</button>
     <button class="btn" id="btnSetup2" type="button">설정</button>
@@ -394,11 +407,11 @@ h1 .hollow{color:transparent;-webkit-text-stroke:1.5px var(--chalk)}
   </div>
 </section>
 </div>
-<script src="js/core.js?v=14"></script>
-<script src="js/peerjs.min.js?v=14"></script>
-<script src="js/net.js?v=14"></script>
-<script src="js/audio.js?v=14"></script>
-<script src="js/render.js?v=14"></script>
-<script src="js/main.js?v=14"></script>
+<script src="js/core.js?v=15"></script>
+<script src="js/peerjs.min.js?v=15"></script>
+<script src="js/net.js?v=15"></script>
+<script src="js/audio.js?v=15"></script>
+<script src="js/render.js?v=15"></script>
+<script src="js/main.js?v=15"></script>
 </body>
 </html>
